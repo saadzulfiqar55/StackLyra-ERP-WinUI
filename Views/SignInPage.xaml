@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="StackLyra_ERP_WinUI.Views.SignInPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:StackLyra_ERP_WinUI.Controls"
+    Background="Transparent">
+
+    <Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="420"
+                Spacing="18"
+                Padding="0,36">
+
+                <!-- Native Windows 11 App Identity Header with Vector StackLyra Origami Mark -->
+                <StackPanel HorizontalAlignment="Center" Spacing="10">
+                    <controls:StackLyraLogoMark
+                        Width="56"
+                        Height="56"
+                        HorizontalAlignment="Center" />
+                    <TextBlock
+                        Text="Sign in to StackLyra ERP"
+                        Style="{StaticResource TitleTextBlockStyle}"
+                        FontSize="24"
+                        HorizontalAlignment="Center" />
+                    <TextBlock
+                        Text="Enter your workspace ID and credentials to continue"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        HorizontalAlignment="Center" />
+                </StackPanel>
+
+                <!-- Native Fluent Sign-In Card -->
+                <Border Style="{StaticResource FluentCardStyle}" Padding="0">
+                    <StackPanel>
+                        <ProgressBar
+                            x:Name="BusyBar"
+                            IsIndeterminate="True"
+                            Visibility="Collapsed"
+                            Height="3" />
+
+                        <StackPanel Padding="24" Spacing="14">
+                            <TextBox
+                                x:Name="TenantSlugBox"
+                                Header="Workspace ID"
+                                PlaceholderText="e.g. stacklyra"
+                                KeyDown="OnFieldKeyDown" />
+
+                            <TextBox
+                                x:Name="UsernameBox"
+                                Header="Username or email"
+                                PlaceholderText="name@company.com"
+                                KeyDown="OnFieldKeyDown" />
+
+                            <PasswordBox
+                                x:Name="PasswordBox"
+                                Header="Password or staff PIN"
+                                PlaceholderText="Enter password or 4-digit PIN"
+                                KeyDown="OnPasswordKeyDown" />
+
+                            <InfoBar
+                                x:Name="ErrorBar"
+                                IsOpen="False"
+                                IsClosable="True"
+                                Severity="Error" />
+
+                            <Button
+                                x:Name="SignInButton"
+                                Style="{StaticResource AccentButtonStyle}"
+                                HorizontalAlignment="Stretch"
+                                Margin="0,4,0,0"
+                                Content="Sign in"
+                                Click="OnSignInClick" />
+
+                            <TextBlock
+                                x:Name="RestoreStatusText"
+                                Text="Checking Windows Credential Vault..."
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                HorizontalAlignment="Center"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock
+                    Text="StackLyra ERP for Windows"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    HorizontalAlignment="Center" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

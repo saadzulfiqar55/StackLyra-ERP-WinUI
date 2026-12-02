@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="StackLyra_ERP_WinUI.Views.ShellPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Transparent">
+
+    <NavigationView
+        x:Name="NavView"
+        IsBackButtonVisible="Collapsed"
+        IsSettingsVisible="True"
+        CompactPaneLength="48"
+        OpenPaneLength="260"
+        PaneDisplayMode="Left"
+        PaneOpening="OnNavPaneOpening"
+        PaneClosing="OnNavPaneClosing"
+        DisplayModeChanged="OnNavDisplayModeChanged"
+        SelectionChanged="OnNavSelectionChanged">
+
+        <NavigationView.AutoSuggestBox>
+            <AutoSuggestBox
+                x:Name="GlobalSearchBox"
+                PlaceholderText="Jump to module..."
+                QueryIcon="Find"
+                TextChanged="OnGlobalSearchTextChanged"
+                SuggestionChosen="OnGlobalSearchChosen"
+                QuerySubmitted="OnGlobalSearchSubmitted" />
+        </NavigationView.AutoSuggestBox>
+
+        <NavigationView.MenuItems>
+            <NavigationViewItemHeader Content="Operations" />
+            <NavigationViewItem x:Name="NavDashboard" Tag="dashboard" Content="Dashboard">
+                <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE80F;" /></NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem x:Name="NavPos" Tag="pos" Content="POS Terminal">
+                <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE719;" /></NavigationViewItem.Icon>
+                <NavigationViewItem.InfoBadge>
+                    <InfoBadge x:Name="PosOutboxBadge" Visibility="Collapsed" />
+                </NavigationViewItem.InfoBadge>
+            </NavigationViewItem>
+            <NavigationViewItem x:Name="NavSales" Tag="sales" Content="Sales &amp; Orders">
+                <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE8C7;" /></NavigationViewItem.Icon>
+            </NavigationViewItem>
+
+            <NavigationViewItemSeparator />
+            <NavigationViewItemHeader Content="Supply &amp; Catalog" />
+            <NavigationViewItem x:Name="NavInventory" Tag="inventory" Content="Inventory">
+                <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE7B8;" /></NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem x:Name="NavPurchasing" Tag="purchasing" Content="Purchasing">
+                <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE7BF;" /></NavigationViewItem.Icon>
+            </NavigationViewItem>
+
+            <NavigationViewItemSeparator />
+            <NavigationViewItemHeader Content="Finance &amp; Admin" />
+            <NavigationViewItem x:Name="NavInvoices" Tag="invoices" Content="Invoices">
+                <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE8A5;" /></NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem x:Name="NavAccounting" Tag="accounting" Content="Accounting &amp; Khata">
+                <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE82D;" /></NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem x:Name="NavHr" Tag="hr" Content="People &amp; HR">
+                <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE716;" /></NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem x:Name="NavReports" Tag="reports" Content="Reports &amp; Audit">
+                <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE9D2;" /></NavigationViewItem.Icon>
+            </NavigationViewItem>
+        </NavigationView.MenuItems>
+
+        <NavigationView.PaneFooter>
+            <Grid Padding="4,0,4,4">
+                <!-- Native Windows 11 Responsive Profile Button (Expanded full row / Collapsed centered 40x40 avatar) -->
+                <Button
+                    x:Name="ProfileFooterButton"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    CornerRadius="6"
+                    Padding="8,6">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="RightEdgeAlignedBottom">
+                            <MenuFlyoutItem Text="Sync workspace now" Click="OnRefreshClick">
+                                <MenuFlyoutItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE72C;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="SyncOutboxMenuItem" Text="Sync offline orders" Click="OnSyncOutboxClick">
+                                <MenuFlyoutItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE895;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutSubItem Text="Appearance">
+                                <MenuFlyoutSubItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE790;" /></MenuFlyoutSubItem.Icon>
+                                <MenuFlyoutItem Text="Use system setting" Click="OnThemeSystemClick" />
+                                <MenuFlyoutItem Text="Light" Click="OnThemeLightClick" />
+                                <MenuFlyoutItem Text="Dark" Click="OnThemeDarkClick" />
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Sign out" Click="OnSignOutClick">
+                                <MenuFlyoutItem.Icon><FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xF3B1;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+
+                    <Grid x:Name="ProfileButtonGrid" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition x:Name="ProfileTextCol" Width="*" />
+                            <ColumnDefinition x:Name="ProfileChevronCol" Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <PersonPicture
+                            x:Name="UserAvatar"
+                            Grid.Column="0"
+                            Width="28"
+                            Height="28"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Initials="SL" />
+
+                        <StackPanel
+                            x:Name="ProfileDetailsPanel"
+                            Grid.Column="1"
+                            VerticalAlignment="Center">
+                            <TextBlock
+                                x:Name="UserNameText"
+                                Text="Signed In"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                FontSize="13"
+                                TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                                x:Name="WorkspaceMetaText"
+                                Text="Workspace"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <FontIcon
+                            x:Name="ProfileChevronIcon"
+                            Grid.Column="2"
+                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                            Glyph="&#xE712;"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+            </Grid>
+        </NavigationView.PaneFooter>
+
+        <!-- Content Area: No web topbar; only native InfoBar when offline/syncing -->
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <InfoBar
+                x:Name="ConnectivityBar"
+                Grid.Row="0"
+                Margin="16,12,16,0"
+                IsOpen="False"
+                IsClosable="False"
+                Severity="Warning">
+                <InfoBar.ActionButton>
+                    <Button x:Name="ConnectivityActionBtn" Content="Sync now" Click="OnConnectivityActionClick" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <Frame x:Name="ContentFrame" Grid.Row="1" />
+        </Grid>
+    </NavigationView>
+</Page>

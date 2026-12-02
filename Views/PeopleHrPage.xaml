@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="StackLyra_ERP_WinUI.Views.PeopleHrPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Transparent">
+
+    <Grid Padding="28,20,28,24" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="People &amp; HR" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="Staff profiles, RBAC roles, and active multi-device sessions" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+            <CommandBar HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" Background="Transparent">
+                <AppBarButton Icon="Refresh" Label="Refresh" Click="OnRefreshClick" />
+            </CommandBar>
+        </Grid>
+
+        <Border Grid.Row="1" Style="{StaticResource FluentCardStyle}" Padding="12">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="UsersPanel" Spacing="6" />
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</Page>

@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="StackLyra_ERP_WinUI.Views.PosTerminalPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Transparent">
+
+    <Grid Padding="24,16,24,20" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Native Windows 11 Header + CommandBar -->
+        <Grid Grid.Row="0">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="POS Terminal" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    x:Name="ShiftDetailText"
+                    Text="No open cashier shift"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+
+            <CommandBar HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" Background="Transparent">
+                <AppBarButton x:Name="OpenShiftBtn" Icon="Play" Label="Open shift" Click="OnOpenShiftClick" />
+                <AppBarButton x:Name="ReconcileShiftBtn" Icon="Accept" Label="Reconcile / Z-Report" Click="OnReconcileShiftClick" Visibility="Collapsed" />
+                <AppBarSeparator />
+                <AppBarButton Icon="Delete" Label="Clear ticket" Click="OnClearCartClick" />
+                <AppBarButton Icon="Refresh" Label="Refresh" Click="OnRefreshCatalogClick" />
+            </CommandBar>
+        </Grid>
+
+        <!-- 2-Column Split: Catalog (Left) | Active Ticket (Right) -->
+        <Grid Grid.Row="1" ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.45*" />
+                <ColumnDefinition Width="1*" MinWidth="360" MaxWidth="440" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT: Barcode Search + SelectorBar Categories + Fluent GridView -->
+            <Grid Grid.Column="0" RowSpacing="10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <AutoSuggestBox
+                    x:Name="SearchBox"
+                    Grid.Row="0"
+                    PlaceholderText="Search catalog by name, SKU, or scan USB barcode + Enter..."
+                    QueryIcon="Find"
+                    TextChanged="OnSearchChanged"
+                    QuerySubmitted="OnSearchSubmitted" />
+
+                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <SelectorBar x:Name="CategorySelector" SelectionChanged="OnCategorySelectionChanged" />
+                </ScrollViewer>
+
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                    <GridView
+                        x:Name="ProductsGrid"
+                        SelectionMode="None"
+                        IsItemClickEnabled="True"
+                        ItemClick="OnProductClick">
+                        <GridView.ItemContainerStyle>
+                            <Style TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+                                <Setter Property="Margin" Value="0,0,10,10" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="CornerRadius" Value="8" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </GridView.ItemContainerStyle>
+                        <GridView.ItemTemplate>
+                            <DataTemplate>
+                                <Border
+                                    Width="192"
+                                    Height="114"
+                                    Margin="0"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,10"
+                                    PointerEntered="OnProductCardPointerEntered"
+                                    PointerExited="OnProductCardPointerExited">
+                                    <Grid RowSpacing="4">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <Grid Grid.Row="0">
+                                            <TextBlock
+                                                Text="{Binding Code}"
+                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                VerticalAlignment="Center" />
+                                            <Border
+                                                HorizontalAlignment="Right"
+                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                CornerRadius="4"
+                                                Padding="6,1">
+                                                <TextBlock
+                                                    Text="{Binding StockLabel}"
+                                                    FontSize="10"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </Border>
+                                        </Grid>
+
+                                        <TextBlock
+                                            Grid.Row="1"
+                                            Text="{Binding Name}"
+                                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                                            TextWrapping="Wrap"
+                                            MaxLines="2"
+                                            TextTrimming="CharacterEllipsis"
+                                            VerticalAlignment="Center" />
+
+                                        <Grid Grid.Row="2">
+                                            <TextBlock
+                                                Text="{Binding PriceLabel}"
+                                                FontWeight="SemiBold"
+                                                FontSize="14"
+                                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                VerticalAlignment="Center" />
+                                            <Border
+                                                Width="24"
+                                                Height="24"
+                                                HorizontalAlignment="Right"
+                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                CornerRadius="4">
+                                                <FontIcon
+                                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                    Glyph="&#xE710;"
+                                                    FontSize="11"
+                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                            </Border>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </GridView.ItemTemplate>
+                    </GridView>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- RIGHT: Native Fluent Active Ticket Panel -->
+            <Border Grid.Column="1" Style="{StaticResource FluentCardStyle}" Padding="16">
+                <Grid RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <TextBlock Text="Active ticket" Style="{StaticResource SubtitleTextBlockStyle}" FontSize="17" />
+                        <TextBlock
+                            x:Name="CartCountText"
+                            Text="0 items"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+
+                    <!-- Order Options -->
+                    <StackPanel Grid.Row="1" Spacing="8">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="OrderTypeBox" Header="Order type" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnCheckoutOptionChanged">
+                                <ComboBoxItem Content="DINE_IN" />
+                                <ComboBoxItem Content="TAKEAWAY" />
+                                <ComboBoxItem Content="DELIVERY" />
+                                <ComboBoxItem Content="RETAIL_COUNTER" />
+                            </ComboBox>
+                            <ComboBox x:Name="PaymentMethodBox" Grid.Column="1" Header="Payment method" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnCheckoutOptionChanged">
+                                <ComboBoxItem Content="CASH" />
+                                <ComboBoxItem Content="CARD" />
+                                <ComboBoxItem Content="JAZZCASH_EASYPAISA" />
+                                <ComboBoxItem Content="SPLIT" />
+                                <ComboBoxItem Content="KHATA_CREDIT" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="TableBox" Header="Table" HorizontalAlignment="Stretch" PlaceholderText="None" />
+                            <ComboBox x:Name="ServerBox" Grid.Column="1" Header="Server" HorizontalAlignment="Stretch" PlaceholderText="None" />
+                        </Grid>
+
+                        <ComboBox x:Name="KhataCustomerBox" Header="Khata customer" HorizontalAlignment="Stretch" Visibility="Collapsed" />
+                        <TextBox x:Name="CustomerNameBox" PlaceholderText="Customer name (optional)" />
+                    </StackPanel>
+
+                    <!-- Cart Lines -->
+                    <Border
+                        Grid.Row="2"
+                        Background="{ThemeResource LayerFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
+                            <StackPanel x:Name="CartItemsPanel" Spacing="6" />
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- Totals & Checkout -->
+                    <StackPanel Grid.Row="3" Spacing="8">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <NumberBox x:Name="DiscountBox" Header="Discount (PKR)" Value="0" Minimum="0" SpinButtonPlacementMode="Compact" ValueChanged="OnTotalsInputChanged" />
+                            <NumberBox x:Name="CashTenderedBox" Grid.Column="1" Header="Cash tendered" Value="0" Minimum="0" SpinButtonPlacementMode="Compact" ValueChanged="OnTotalsInputChanged" />
+                        </Grid>
+
+                        <Grid>
+                            <TextBlock Text="Apply service charge" VerticalAlignment="Center" Style="{StaticResource BodyTextBlockStyle}" FontSize="13" />
+                            <ToggleSwitch
+                                x:Name="ServiceChargeToggle"
+                                HorizontalAlignment="Right"
+                                MinWidth="0"
+                                OnContent=""
+                                OffContent=""
+                                Toggled="OnServiceChargeToggled" />
+                        </Grid>
+
+                        <StackPanel Spacing="3">
+                            <Grid>
+                                <TextBlock Text="Subtotal" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="SubtotalText" Text="PKR 0" HorizontalAlignment="Right" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            </Grid>
+                            <Grid>
+                                <TextBlock x:Name="TaxLabelText" Text="Estimated PRA tax" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="TaxAmountText" Text="PKR 0" HorizontalAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" />
+                            </Grid>
+                            <Grid Margin="0,2,0,0">
+                                <TextBlock Text="Grand total" Style="{StaticResource SubtitleTextBlockStyle}" FontSize="17" />
+                                <TextBlock x:Name="GrandTotalText" Text="PKR 0" HorizontalAlignment="Right" Style="{StaticResource SubtitleTextBlockStyle}" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </Grid>
+                            <Grid>
+                                <TextBlock Text="Change due" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="ChangeDueText" Text="PKR 0" HorizontalAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorSuccessBrush}" FontWeight="SemiBold" />
+                            </Grid>
+                        </StackPanel>
+
+                        <InfoBar x:Name="CheckoutInfoBar" IsOpen="False" IsClosable="True" />
+
+                        <Button
+                            x:Name="CheckoutBtn"
+                            Style="{StaticResource AccentButtonStyle}"
+                            HorizontalAlignment="Stretch"
+                            Height="40"
+                            Click="OnCompleteSaleClick"
+                            Content="Complete sale &amp; fiscalize" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>

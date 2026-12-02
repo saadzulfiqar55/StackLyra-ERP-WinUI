@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="StackLyra_ERP_WinUI.Controls.StackLyraLogoMark"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False">
+
+    <!-- Infinite-resolution native XAML vector version of albarka-pos/src/app/icon.svg -->
+    <Viewbox Stretch="Uniform">
+        <Canvas Width="64" Height="64">
+            <!-- Deep Navy Squircle -->
+            <Rectangle
+                Canvas.Left="2"
+                Canvas.Top="2"
+                Width="60"
+                Height="60"
+                RadiusX="16"
+                RadiusY="16"
+                Fill="#FF0E1B3D" />
+
+            <!-- Subtle Ivory Inner Rim -->
+            <Rectangle
+                Canvas.Left="3"
+                Canvas.Top="3"
+                Width="58"
+                Height="58"
+                RadiusX="15"
+                RadiusY="15"
+                Stroke="#29FAF8F3"
+                StrokeThickness="1.5" />
+
+            <!-- Origami Bird Mark: translate(9.66, 10) scale(1.375) -->
+            <Canvas>
+                <Canvas.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform ScaleX="1.375" ScaleY="1.375" />
+                        <TranslateTransform X="9.66" Y="10" />
+                    </TransformGroup>
+                </Canvas.RenderTransform>
+
+                <!-- Upper wing crest -->
+                <Polygon Points="3.5,4.5 13.5,7.5 17.5,13.5" Fill="#FFFFC83D" />
+                <!-- Main sweeping wing -->
+                <Polygon Points="3.5,4.5 17.5,13.5 10,17" Fill="#FFFF5B1F" />
+                <!-- Lower wing / body core -->
+                <Polygon Points="10,17 17.5,13.5 22,18.5 14.5,25" Fill="#FFFFC83D" />
+                <!-- Chest facet -->
+                <Polygon Points="17.5,13.5 23,11.5 22,18.5" Fill="#FFE6480F" />
+                <!-- Tail feather -->
+                <Polygon Points="10,17 14.5,25 5,28" Fill="#FFE6480F" />
+                <!-- Head & neck -->
+                <Polygon Points="16.5,4 23,7 23,11.5 17.5,13.5" Fill="#FFFAF8F3" />
+                <!-- Beak -->
+                <Polygon Points="23,7 29,9.5 23,11.5" Fill="#FFFFC83D" />
+                <!-- Eye spark -->
+                <Polygon Points="19.2,7.6 21.8,8.8 19.5,10.2" Fill="#FF19C39A" />
+            </Canvas>
+        </Canvas>
+    </Viewbox>
+</UserControl>

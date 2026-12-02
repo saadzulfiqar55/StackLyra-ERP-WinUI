@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "StackLyra ERP WinUI (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "StackLyra ERP WinUI (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

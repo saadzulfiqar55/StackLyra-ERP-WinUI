@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="StackLyra_ERP_WinUI.Views.AccountingPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Transparent">
+
+    <Grid Padding="28,20,28,24" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Accounting &amp; Khata" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="Party Khata accounts, immutable double-entry ledger, and fiscal period locks" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+            <CommandBar HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" Background="Transparent">
+                <AppBarButton Icon="Refresh" Label="Reload" Click="OnReloadClick" />
+            </CommandBar>
+        </Grid>
+
+        <SelectorBar x:Name="SectionSelector" Grid.Row="1" SelectionChanged="OnSectionChanged">
+            <SelectorBarItem Text="Party Khata" Tag="parties" IsSelected="True" />
+            <SelectorBarItem Text="Double-entry ledger" Tag="ledger" />
+            <SelectorBarItem Text="Fiscal periods" Tag="periods" />
+        </SelectorBar>
+
+        <Border x:Name="PartiesContainer" Grid.Row="2" Style="{StaticResource FluentCardStyle}" Padding="12">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="PartiesPanel" Spacing="6" />
+            </ScrollViewer>
+        </Border>
+
+        <Border x:Name="LedgerContainer" Grid.Row="2" Style="{StaticResource FluentCardStyle}" Padding="12" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="LedgerPanel" Spacing="6" />
+            </ScrollViewer>
+        </Border>
+
+        <Border x:Name="PeriodsContainer" Grid.Row="2" Style="{StaticResource FluentCardStyle}" Padding="12" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="PeriodsPanel" Spacing="6" />
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</Page>

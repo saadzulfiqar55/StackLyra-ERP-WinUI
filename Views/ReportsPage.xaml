@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="StackLyra_ERP_WinUI.Views.ReportsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Transparent">
+
+    <Grid Padding="28,20,28,24" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Reports &amp; Audit" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock Text="SQL-aggregated financial totals and tamper-evident audit logs" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+            <CommandBar HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" Background="Transparent">
+                <AppBarButton Icon="Refresh" Label="Refresh" Click="OnRefreshClick" />
+            </CommandBar>
+        </Grid>
+
+        <SelectorBar x:Name="SectionSelector" Grid.Row="1" SelectionChanged="OnSectionChanged">
+            <SelectorBarItem Text="Financial summary" Tag="summary" IsSelected="True" />
+            <SelectorBarItem Text="Immutable audit trail" Tag="audit" />
+        </SelectorBar>
+
+        <Border x:Name="SummaryContainer" Grid.Row="2" Style="{StaticResource FluentCardStyle}" Padding="16">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="SummaryPanel" Spacing="10" />
+            </ScrollViewer>
+        </Border>
+
+        <Border x:Name="AuditContainer" Grid.Row="2" Style="{StaticResource FluentCardStyle}" Padding="12" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="AuditPanel" Spacing="6" />
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</Page>
