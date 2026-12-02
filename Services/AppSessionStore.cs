@@ -5,8 +5,7 @@ namespace StackLyra_ERP_WinUI.Services;
 
 /// <summary>
 /// Central application store holding the active SaaS tenant session, workspace state,
-/// RBAC permission matrix (mirroring albarka-pos/src/core/auth/permissions.ts),
-/// and offline SQLite outbox sync coordination.
+/// RBAC permission matrix, and offline SQLite outbox sync coordination.
 /// </summary>
 public sealed class AppSessionStore
 {

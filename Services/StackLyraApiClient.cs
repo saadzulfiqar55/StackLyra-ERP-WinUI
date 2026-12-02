@@ -21,9 +21,9 @@ public sealed class ApiException : Exception
 }
 
 /// <summary>
-/// HTTP client for StackLyra ERP SaaS API (albarka-pos / erp.stacklyra.com).
-/// Uses HttpOnly cookie jar (stacklyra_session_jwt) persisted via Windows Credential Vault,
-/// so it works out of the box with the existing Next.js + Supabase backend without direct DB access.
+/// HTTP client for the StackLyra ERP SaaS API.
+/// Uses an HttpOnly cookie jar (stacklyra_session_jwt) persisted via Windows Credential Vault,
+/// communicating exclusively through the SaaS API layer without direct database credentials.
 /// </summary>
 public sealed class StackLyraApiClient
 {
@@ -89,7 +89,7 @@ public sealed class StackLyraApiClient
     {
         var clean = (url ?? "").Trim().TrimEnd('/');
         if (string.IsNullOrWhiteSpace(clean))
-            return "https://erp.stacklyra.com";
+            return AppConfig.ApiBaseUrl;
         if (!clean.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
             !clean.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {

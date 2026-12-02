@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     IsTabStop="False">
 
-    <!-- Infinite-resolution native XAML vector version of albarka-pos/src/app/icon.svg -->
+    <!-- Infinite-resolution native XAML vector StackLyra origami brand mark -->
     <Viewbox Stretch="Uniform">
         <Canvas Width="64" Height="64">
             <!-- Deep Navy Squircle -->
