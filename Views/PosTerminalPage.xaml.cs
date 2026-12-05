@@ -317,15 +317,20 @@ public sealed partial class PosTerminalPage : Page
         double totalSalesTax = Math.Round(inclusiveExtracted + exclusiveAdded, 0);
         double netAfterDiscount = Math.Round(grossSubtotal - safeDiscount, 0);
         double svc = ServiceChargeToggle.IsOn ? Math.Round(netAfterDiscount * (pra.ServiceChargePercent / 100.0), 0) : 0;
-        double grand = Math.Round(netAfterDiscount + exclusiveAdded + svc, 0);
+        double posFee = _cart.Count > 0 && (pra.PosServiceFeePkr ?? 0) > 0
+            ? Math.Min(100, Math.Round(pra.PosServiceFeePkr!.Value, 0))
+            : 0;
+        double grand = Math.Round(netAfterDiscount + exclusiveAdded + svc + posFee, 0);
         _lastComputedTotal = grand;
 
         double tendered = double.IsNaN(CashTenderedBox.Value) ? 0 : Math.Max(0, CashTenderedBox.Value);
         double change = pm == "CASH" ? Math.Max(0, tendered - grand) : 0;
 
         SubtotalText.Text = $"PKR {Math.Round(grossSubtotal, 0):N0}";
-        TaxLabelText.Text = $"PRA sales tax ({baseRate:0.##}%)";
+        TaxLabelText.Text = $"{(pra.ResolvedAuthority == "FBR_PAKISTAN" ? "FBR" : "PRA")} sales tax ({baseRate:0.##}%)";
         TaxAmountText.Text = $"PKR {totalSalesTax:N0}";
+        PosFeeRow.Visibility = posFee > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PosFeeText.Text = $"PKR {posFee:N0}";
         GrandTotalText.Text = $"PKR {grand:N0}";
         ChangeDueText.Text = $"PKR {change:N0}";
     }
@@ -390,7 +395,39 @@ public sealed partial class PosTerminalPage : Page
         CheckoutBtn.IsEnabled = false;
         try
         {
-            var resp = await AppSessionStore.Current.Api.CreateOrderAsync(payload);
+            var resp = await AppSessionStore.Current.Api.CreateOrderAsync(payload, idempotencyKey);
+            var finalOrder = resp.Order;
+
+            // Native Windows Local IMS bridge (albarka-pos v0.9.1 LOCAL_IMS mode -> localhost:8524 -> STAMP_LOCAL)
+            if (finalOrder != null &&
+                string.Equals(resp.FiscalMode, "LOCAL_IMS", StringComparison.OrdinalIgnoreCase) &&
+                resp.PraPayload.HasValue &&
+                finalOrder.PraSyncStatus != "SYNCED")
+            {
+                var imsRes = await LocalImsBridgeService.DispatchToLocalImsAsync(resp.PraPayload.Value, resp.LocalImsUrl);
+                if (imsRes.Ok && !string.IsNullOrWhiteSpace(imsRes.InvoiceNumber))
+                {
+                    try
+                    {
+                        var stamped = await AppSessionStore.Current.Api.StampLocalImsAsync(
+                            finalOrder.Id, imsRes.InvoiceNumber, imsRes.ResponseCode);
+                        if (stamped.Order != null) finalOrder = stamped.Order;
+                    }
+                    catch (Exception stampEx)
+                    {
+                        ShowCheckoutStatus(InfoBarSeverity.Warning, "Local IMS stamped locally", $"Got {imsRes.InvoiceNumber} from IMS.exe, but stamping to cloud failed: {stampEx.Message}");
+                    }
+                }
+                else
+                {
+                    ShowCheckoutStatus(InfoBarSeverity.Warning, "Local IMS pending", imsRes.ErrorMessage ?? "Local IMS.exe did not respond; retry later from Sales & Orders.");
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(resp.PraError))
+            {
+                ShowCheckoutStatus(InfoBarSeverity.Warning, "Sale saved (fiscal sync pending)", resp.PraError);
+            }
+
             if (resp.Db != null) AppSessionStore.Current.ApplyUpdatedState(resp.Db);
             else await AppSessionStore.Current.RefreshWorkspaceAsync();
 
@@ -399,14 +436,15 @@ public sealed partial class PosTerminalPage : Page
             CashTenderedBox.Value = 0;
             RenderCart();
 
-            if (resp.Order != null)
-                await ShowReceiptDialogAsync(resp.Order, isOfflineQueued: false);
+            if (finalOrder != null)
+                await ShowReceiptDialogAsync(finalOrder, isOfflineQueued: false);
         }
         catch (HttpRequestException)
         {
             var tid = AppSessionStore.Current.Tenant?.Id ?? "unknown";
+            var uid = AppSessionStore.Current.CurrentUser?.Id ?? "";
             var summary = $"{_cart.Count} item(s) · {pm} · {orderType}";
-            AppSessionStore.Current.OfflineStore.EnqueueOfflineOrder(tid, idempotencyKey, payload, summary, _lastComputedTotal);
+            AppSessionStore.Current.OfflineStore.EnqueueOfflineOrder(tid, uid, idempotencyKey, payload, summary, _lastComputedTotal);
             AppSessionStore.Current.UpdateOutboxCount();
             AppSessionStore.Current.NotifyChanged();
 

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using StackLyra_ERP_WinUI.Models;
@@ -21,9 +20,9 @@ public sealed class ApiException : Exception
 }
 
 /// <summary>
-/// HTTP client for the StackLyra ERP SaaS API.
+/// HTTP client for the StackLyra ERP SaaS API (v0.9.1).
 /// Uses an HttpOnly cookie jar (stacklyra_session_jwt) persisted via Windows Credential Vault,
-/// communicating exclusively through the SaaS API layer without direct database credentials.
+/// standard Idempotency-Key HTTP headers on mutations, and handles 401 session revocation cleanly.
 /// </summary>
 public sealed class StackLyraApiClient
 {
@@ -80,7 +79,7 @@ public sealed class StackLyraApiClient
             BaseAddress = new Uri(baseUrl + "/"),
             Timeout = TimeSpan.FromSeconds(25)
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("StackLyra-ERP-WinUI/0.5.0-poc (Windows)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"StackLyra-ERP-WinUI/{AppConfig.AppVersion} (Windows)");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         return client;
     }
@@ -111,10 +110,7 @@ public sealed class StackLyraApiClient
             ClearVaultEntries(vault);
             vault.Add(new PasswordCredential(VaultResource, $"{_baseUrl}|{VaultCookieKey}", cookie.Value));
         }
-        catch
-        {
-            // Unpackaged or vault-unavailable environments still keep cookie in memory for the run.
-        }
+        catch { }
     }
 
     private void RestorePersistedSessionCookie()
@@ -128,10 +124,7 @@ public sealed class StackLyraApiClient
                 _cookies.Add(new Uri(_baseUrl), new Cookie(CookieName, cred.Password, "/"));
             }
         }
-        catch
-        {
-            // No saved credential for this server URL.
-        }
+        catch { }
     }
 
     public void ClearPersistedSessionCookie()
@@ -162,9 +155,17 @@ public sealed class StackLyraApiClient
         catch { }
     }
 
-    private async Task<T> SendAsync<T>(HttpMethod method, string relativePath, object? body = null, CancellationToken ct = default)
+    private async Task<T> SendAsync<T>(
+        HttpMethod method,
+        string relativePath,
+        object? body = null,
+        string? idempotencyKey = null,
+        CancellationToken ct = default)
     {
         using var req = new HttpRequestMessage(method, relativePath.TrimStart('/'));
+        if (!string.IsNullOrWhiteSpace(idempotencyKey))
+            req.Headers.TryAddWithoutValidation("Idempotency-Key", idempotencyKey.Trim());
+
         if (body != null)
         {
             if (body is string rawJson)
@@ -223,7 +224,7 @@ public sealed class StackLyraApiClient
 
     // ---- Auth ----
     public async Task<AuthResponse> CheckSessionAsync(CancellationToken ct = default)
-        => await SendAsync<AuthResponse>(HttpMethod.Get, "api/auth", null, ct);
+        => await SendAsync<AuthResponse>(HttpMethod.Get, "api/auth", null, null, ct);
 
     public async Task<AuthResponse> SignInAsync(string tenantSlug, string username, string password, CancellationToken ct = default)
     {
@@ -232,7 +233,7 @@ public sealed class StackLyraApiClient
             tenantSlug = tenantSlug.Trim().ToLowerInvariant(),
             username = username.Trim(),
             password
-        }, ct);
+        }, null, ct);
 
         if (res.Authenticated)
             PersistCurrentSessionCookie();
@@ -242,7 +243,7 @@ public sealed class StackLyraApiClient
 
     public async Task<AuthResponse> RefreshSessionAsync(CancellationToken ct = default)
     {
-        var res = await SendAsync<AuthResponse>(HttpMethod.Post, "api/auth", new { action = "REFRESH_SESSION" }, ct);
+        var res = await SendAsync<AuthResponse>(HttpMethod.Post, "api/auth", new { action = "REFRESH_SESSION" }, null, ct);
         if (res.Authenticated)
             PersistCurrentSessionCookie();
         return res;
@@ -252,7 +253,7 @@ public sealed class StackLyraApiClient
     {
         try
         {
-            await SendAsync<AuthResponse>(HttpMethod.Post, "api/auth", new { action = "LOGOUT" }, ct);
+            await SendAsync<AuthResponse>(HttpMethod.Post, "api/auth", new { action = "LOGOUT" }, null, ct);
         }
         finally
         {
@@ -262,39 +263,95 @@ public sealed class StackLyraApiClient
 
     // ---- State & Summary ----
     public Task<WorkspaceState> GetStateAsync(CancellationToken ct = default)
-        => SendAsync<WorkspaceState>(HttpMethod.Get, "api/state", null, ct);
+        => SendAsync<WorkspaceState>(HttpMethod.Get, "api/state", null, null, ct);
 
-    public Task<WorkspaceState> UpdateStateAsync(object payload, CancellationToken ct = default)
-        => SendAsync<WorkspaceState>(HttpMethod.Put, "api/state", payload, ct);
+    public Task<WorkspaceState> UpdateStateAsync(object payload, string? idempotencyKey = null, CancellationToken ct = default)
+        => SendAsync<WorkspaceState>(HttpMethod.Put, "api/state", payload, idempotencyKey ?? $"winui-state-{Guid.NewGuid():N}", ct);
 
     public Task<TenantSummary> GetSummaryAsync(int year, string timeZone = "Asia/Karachi", CancellationToken ct = default)
-        => SendAsync<TenantSummary>(HttpMethod.Get, $"api/summary?year={year}&tz={Uri.EscapeDataString(timeZone)}", null, ct);
+        => SendAsync<TenantSummary>(HttpMethod.Get, $"api/summary?year={year}&tz={Uri.EscapeDataString(timeZone)}", null, null, ct);
 
-    // ---- POS Orders ----
-    public Task<CreateOrderResponse> CreateOrderAsync(object orderPayload, CancellationToken ct = default)
-        => SendAsync<CreateOrderResponse>(HttpMethod.Post, "api/orders", orderPayload, ct);
+    // ---- POS Orders, Void & PRA/FBR Sync ----
+    public Task<CreateOrderResponse> CreateOrderAsync(object orderPayload, string idempotencyKey, CancellationToken ct = default)
+        => SendAsync<CreateOrderResponse>(HttpMethod.Post, "api/orders", orderPayload, idempotencyKey, ct);
 
-    public Task<CreateOrderResponse> ReplayOrderJsonAsync(string rawOrderJson, CancellationToken ct = default)
-        => SendAsync<CreateOrderResponse>(HttpMethod.Post, "api/orders", rawOrderJson, ct);
+    public Task<CreateOrderResponse> ReplayOrderJsonAsync(string rawOrderJson, string idempotencyKey, CancellationToken ct = default)
+        => SendAsync<CreateOrderResponse>(HttpMethod.Post, "api/orders", rawOrderJson, idempotencyKey, ct);
 
-    public Task<JournalPage<Order>> GetOrdersPageAsync(string? cursor = null, int limit = 50, string? search = null, CancellationToken ct = default)
+    public Task<VoidOrderResponse> VoidOrderAsync(string orderId, string reason, string? idempotencyKey = null, CancellationToken ct = default)
+        => SendAsync<VoidOrderResponse>(
+            HttpMethod.Post,
+            "api/orders/void",
+            new { orderId, reason },
+            idempotencyKey ?? $"winui-void-{orderId}-{Guid.NewGuid():N}",
+            ct);
+
+    public Task<PraTestConnectionResponse> TestPraConnectionAsync(CancellationToken ct = default)
+        => SendAsync<PraTestConnectionResponse>(HttpMethod.Post, "api/orders/pra-sync", new { action = "TEST_CONNECTION" }, null, ct);
+
+    public Task<PraSyncResponse> RetryPraCloudAsync(string orderId, CancellationToken ct = default)
+        => SendAsync<PraSyncResponse>(
+            HttpMethod.Post,
+            "api/orders/pra-sync",
+            new { action = "RETRY_CLOUD", orderId },
+            $"winui-pra-retry-{orderId}-{Guid.NewGuid():N}",
+            ct);
+
+    public Task<PraSyncResponse> StampLocalImsAsync(string orderId, string praInvoiceNumber, string responseCode = "100", CancellationToken ct = default)
+        => SendAsync<PraSyncResponse>(
+            HttpMethod.Post,
+            "api/orders/pra-sync",
+            new { action = "STAMP_LOCAL", orderId, praInvoiceNumber, responseCode },
+            $"winui-pra-local-{orderId}-{praInvoiceNumber}",
+            ct);
+
+    public Task<JournalPage<Order>> GetOrdersPageAsync(
+        string? cursor = null,
+        int limit = 50,
+        string? search = null,
+        string? fromIso = null,
+        string? toIso = null,
+        CancellationToken ct = default)
     {
         var qs = new List<string> { $"limit={limit}" };
         if (!string.IsNullOrWhiteSpace(cursor)) qs.Add($"cursor={Uri.EscapeDataString(cursor)}");
         if (!string.IsNullOrWhiteSpace(search)) qs.Add($"q={Uri.EscapeDataString(search)}");
-        return SendAsync<JournalPage<Order>>(HttpMethod.Get, "api/orders?" + string.Join("&", qs), null, ct);
+        if (!string.IsNullOrWhiteSpace(fromIso)) qs.Add($"from={Uri.EscapeDataString(fromIso)}");
+        if (!string.IsNullOrWhiteSpace(toIso)) qs.Add($"to={Uri.EscapeDataString(toIso)}");
+        return SendAsync<JournalPage<Order>>(HttpMethod.Get, "api/orders?" + string.Join("&", qs), null, null, ct);
+    }
+
+    public async Task<string> ExportOrdersCsvAsync(string? fromIso = null, string? toIso = null, CancellationToken ct = default)
+    {
+        var qs = new List<string>();
+        if (!string.IsNullOrWhiteSpace(fromIso)) qs.Add($"from={Uri.EscapeDataString(fromIso)}");
+        if (!string.IsNullOrWhiteSpace(toIso)) qs.Add($"to={Uri.EscapeDataString(toIso)}");
+        var path = qs.Count > 0 ? "api/orders/export?" + string.Join("&", qs) : "api/orders/export";
+
+        using var resp = await _http.GetAsync(path, ct);
+        var text = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            if (resp.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                ClearPersistedSessionCookie();
+                UnauthorizedDetected?.Invoke("Session expired");
+            }
+            throw new ApiException(resp.StatusCode, $"Export failed (HTTP {(int)resp.StatusCode}).");
+        }
+        return text;
     }
 
     // ---- Purchasing ----
     public Task<PurchasingView> GetPurchasingAsync(CancellationToken ct = default)
-        => SendAsync<PurchasingView>(HttpMethod.Get, "api/purchasing", null, ct);
+        => SendAsync<PurchasingView>(HttpMethod.Get, "api/purchasing", null, null, ct);
 
-    public Task<PurchasingView> PostPurchasingAsync(object payload, CancellationToken ct = default)
-        => SendAsync<PurchasingView>(HttpMethod.Post, "api/purchasing", payload, ct);
+    public Task<PurchasingView> PostPurchasingAsync(object payload, string? idempotencyKey = null, CancellationToken ct = default)
+        => SendAsync<PurchasingView>(HttpMethod.Post, "api/purchasing", payload, idempotencyKey ?? $"winui-po-{Guid.NewGuid():N}", ct);
 
     // ---- ERP Invoices ----
-    public Task<JsonElement> PostInvoiceAsync(object payload, CancellationToken ct = default)
-        => SendAsync<JsonElement>(HttpMethod.Post, "api/invoices", payload, ct);
+    public Task<JsonElement> PostInvoiceAsync(object payload, string? idempotencyKey = null, CancellationToken ct = default)
+        => SendAsync<JsonElement>(HttpMethod.Post, "api/invoices", payload, idempotencyKey ?? $"winui-inv-{Guid.NewGuid():N}", ct);
 
     // ---- Accounting & Khata Ledger ----
     public Task<JournalPage<LedgerEntry>> GetLedgerPageAsync(string? cursor = null, int limit = 100, string? partyId = null, CancellationToken ct = default)
@@ -302,24 +359,24 @@ public sealed class StackLyraApiClient
         var qs = new List<string> { $"limit={limit}" };
         if (!string.IsNullOrWhiteSpace(cursor)) qs.Add($"cursor={Uri.EscapeDataString(cursor)}");
         if (!string.IsNullOrWhiteSpace(partyId)) qs.Add($"partyId={Uri.EscapeDataString(partyId)}");
-        return SendAsync<JournalPage<LedgerEntry>>(HttpMethod.Get, "api/ledger?" + string.Join("&", qs), null, ct);
+        return SendAsync<JournalPage<LedgerEntry>>(HttpMethod.Get, "api/ledger?" + string.Join("&", qs), null, null, ct);
     }
 
-    public Task<JsonElement> PostLedgerAsync(object payload, CancellationToken ct = default)
-        => SendAsync<JsonElement>(HttpMethod.Post, "api/ledger", payload, ct);
+    public Task<JsonElement> PostLedgerAsync(object payload, string? idempotencyKey = null, CancellationToken ct = default)
+        => SendAsync<JsonElement>(HttpMethod.Post, "api/ledger", payload, idempotencyKey ?? $"winui-led-{Guid.NewGuid():N}", ct);
 
     // ---- Users / HR ----
     public Task<UsersSessionsResponse> GetUserSessionCountsAsync(CancellationToken ct = default)
-        => SendAsync<UsersSessionsResponse>(HttpMethod.Get, "api/users?view=sessions", null, ct);
+        => SendAsync<UsersSessionsResponse>(HttpMethod.Get, "api/users?view=sessions", null, null, ct);
 
-    public Task<JsonElement> PostUserAsync(object payload, CancellationToken ct = default)
-        => SendAsync<JsonElement>(HttpMethod.Post, "api/users", payload, ct);
+    public Task<JsonElement> PostUserAsync(object payload, string? idempotencyKey = null, CancellationToken ct = default)
+        => SendAsync<JsonElement>(HttpMethod.Post, "api/users", payload, idempotencyKey ?? $"winui-usr-{Guid.NewGuid():N}", ct);
 
     // ---- Audit ----
     public Task<JournalPage<ImmutableAuditLog>> GetAuditPageAsync(string? cursor = null, int limit = 100, CancellationToken ct = default)
     {
         var qs = new List<string> { $"limit={limit}" };
         if (!string.IsNullOrWhiteSpace(cursor)) qs.Add($"cursor={Uri.EscapeDataString(cursor)}");
-        return SendAsync<JournalPage<ImmutableAuditLog>>(HttpMethod.Get, "api/audit?" + string.Join("&", qs), null, ct);
+        return SendAsync<JournalPage<ImmutableAuditLog>>(HttpMethod.Get, "api/audit?" + string.Join("&", qs), null, null, ct);
     }
 }

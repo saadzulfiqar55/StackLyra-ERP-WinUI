@@ -12,13 +12,17 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
+        <Grid Grid.Row="0" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="Inventory" Style="{StaticResource TitleTextBlockStyle}" />
-                <TextBlock Text="Product catalog SKUs and raw material stock levels" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="Product catalog SKUs and raw material stock levels" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
 
-            <CommandBar HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" Background="Transparent">
+            <CommandBar Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" OverflowButtonVisibility="Collapsed" Background="Transparent">
                 <AppBarButton x:Name="AddProductBtn" Icon="Add" Label="New product" Click="OnAddProductClick" />
                 <AppBarButton x:Name="AddMaterialBtn" Icon="Add" Label="New material" Click="OnAddMaterialClick" />
             </CommandBar>

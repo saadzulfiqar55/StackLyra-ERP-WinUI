@@ -79,41 +79,65 @@ public sealed partial class DashboardPage : Page
         var accent = ThemeHelper.AccentFill(this);
         var secondary = ThemeHelper.TextSecondary(this);
         var subtleBar = ThemeHelper.GetBrush(this, "ControlStrongFillColorDefaultBrush", Windows.UI.Color.FromArgb(110, 128, 128, 128));
+        var divider = ThemeHelper.GetBrush(this, "DividerStrokeColorDefaultBrush", Windows.UI.Color.FromArgb(30, 128, 128, 128));
 
         for (int i = 0; i < 12; i++)
         {
             MonthlyChartGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             long val = i < monthlyMinor.Count ? monthlyMinor[i] : 0;
+            double pkr = val / 100.0;
             double ratio = (double)val / maxMinor;
-            double barHeight = val > 0 ? Math.Max(8, ratio * 110) : 3;
+            double barHeight = val > 0 ? Math.Max(10, ratio * 116) : 3;
             bool isCurrentMonth = (i + 1) == DateTime.Now.Month;
 
             var col = new Grid();
+            col.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             col.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             col.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            col.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            if (pkr > 0)
+            {
+                var valLbl = new TextBlock
+                {
+                    Text = pkr >= 1_000_000 ? $"{pkr / 1_000_000:0.#}M" : (pkr >= 1_000 ? $"{pkr / 1_000:0.#}k" : $"{pkr:0}"),
+                    FontSize = 10,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 0, 0, 4),
+                    Foreground = secondary
+                };
+                Grid.SetRow(valLbl, 0);
+                col.Children.Add(valLbl);
+            }
 
             var bar = new Border
             {
                 Height = barHeight,
+                MaxWidth = 42,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 CornerRadius = new CornerRadius(4, 4, 2, 2),
                 Background = isCurrentMonth ? accent : subtleBar,
-                Opacity = val > 0 ? (isCurrentMonth ? 1.0 : 0.45) : 0.18
+                Opacity = val > 0 ? (isCurrentMonth ? 1.0 : 0.45) : 0.2
             };
-            ToolTipService.SetToolTip(bar, $"{MonthNames[i]} {year}: PKR {(val / 100.0):N0}");
-            Grid.SetRow(bar, 0);
+            ToolTipService.SetToolTip(bar, $"{MonthNames[i]} {year}: PKR {pkr:N0}");
+            Grid.SetRow(bar, 1);
+
+            var axis = new Border { Height = 1, Background = divider, Margin = new Thickness(0, 0, 0, 4) };
+            Grid.SetRow(axis, 2);
 
             var lbl = new TextBlock
             {
                 Text = MonthNames[i],
                 FontSize = 11,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 6, 0, 0),
-                Foreground = secondary
+                Foreground = isCurrentMonth ? ThemeHelper.TextPrimary(this) : secondary,
+                FontWeight = isCurrentMonth ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal
             };
-            Grid.SetRow(lbl, 1);
+            Grid.SetRow(lbl, 3);
 
             col.Children.Add(bar);
+            col.Children.Add(axis);
             col.Children.Add(lbl);
             Grid.SetColumn(col, i);
             MonthlyChartGrid.Children.Add(col);
@@ -142,12 +166,12 @@ public sealed partial class DashboardPage : Page
         {
             var row = new Grid { ColumnSpacing = 8, Padding = new Thickness(8, 8, 8, 8) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
 
             var left = new StackPanel();
-            left.Children.Add(new TextBlock { Text = $"{o.InvoiceNumber} · {o.CustomerOrTable}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 13 });
-            left.Children.Add(new TextBlock { Text = $"{o.ShortDate} · {o.CashierName}", FontSize = 11, Foreground = secondary });
+            left.Children.Add(new TextBlock { Text = o.Voided ? $"{o.InvoiceNumber} · {o.CustomerOrTable} [VOIDED]" : $"{o.InvoiceNumber} · {o.CustomerOrTable}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 13 });
+            left.Children.Add(new TextBlock { Text = $"{o.ShortDate} · {o.CashierName} · {o.DisplayStatus}", FontSize = 11, Foreground = secondary });
             Grid.SetColumn(left, 0);
 
             var pay = new TextBlock { Text = o.PaymentMethod, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = secondary };

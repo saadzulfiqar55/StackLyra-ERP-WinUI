@@ -107,11 +107,20 @@ public sealed class PRAConfig
     [JsonPropertyName("imsEndpointUrl")] public string ImsEndpointUrl { get; set; } = "";
     [JsonPropertyName("apiToken")] public string ApiToken { get; set; } = "";
     [JsonPropertyName("hasApiToken")] public bool HasApiToken { get; set; }
+    [JsonPropertyName("fiscalAuthority")] public string? FiscalAuthority { get; set; }
+    [JsonPropertyName("integrationMode")] public string? IntegrationMode { get; set; }
+    [JsonPropertyName("localImsUrl")] public string? LocalImsUrl { get; set; }
+    [JsonPropertyName("posServiceFeePkr")] public double? PosServiceFeePkr { get; set; }
     [JsonPropertyName("cashTaxRate")] public double CashTaxRate { get; set; } = 16;
     [JsonPropertyName("cardTaxRate")] public double CardTaxRate { get; set; } = 5;
     [JsonPropertyName("retailTaxRate")] public double RetailTaxRate { get; set; } = 18;
     [JsonPropertyName("serviceChargePercent")] public double ServiceChargePercent { get; set; } = 0;
     [JsonPropertyName("praLiveMode")] public bool PraLiveMode { get; set; }
+
+    [JsonIgnore] public string ResolvedAuthority => FiscalAuthority == "FBR_PAKISTAN" ? "FBR_PAKISTAN" : "PRA_PUNJAB";
+    [JsonIgnore] public string ResolvedMode => IntegrationMode is "SIMULATED" or "CLOUD_API" or "LOCAL_IMS"
+        ? IntegrationMode
+        : (PraLiveMode ? "CLOUD_API" : "SIMULATED");
 }
 
 public sealed class ProductVariant
@@ -182,6 +191,7 @@ public sealed class TaxBreakdown
     [JsonPropertyName("totalSalesTax")] public double TotalSalesTax { get; set; }
     [JsonPropertyName("effectiveTaxRateLabel")] public string EffectiveTaxRateLabel { get; set; } = "";
     [JsonPropertyName("serviceCharge")] public double ServiceCharge { get; set; }
+    [JsonPropertyName("posServiceFee")] public double? PosServiceFee { get; set; }
     [JsonPropertyName("grandTotal")] public double GrandTotal { get; set; }
     [JsonPropertyName("cashPortionTax")] public double CashPortionTax { get; set; }
     [JsonPropertyName("cardPortionTax")] public double CardPortionTax { get; set; }
@@ -221,8 +231,16 @@ public sealed class Order
     [JsonPropertyName("praInvoiceNumber")] public string PraInvoiceNumber { get; set; } = "";
     [JsonPropertyName("praQrPayload")] public string PraQrPayload { get; set; } = "";
     [JsonPropertyName("praSyncStatus")] public string PraSyncStatus { get; set; } = "";
+    [JsonPropertyName("praResponseCode")] public string? PraResponseCode { get; set; }
     [JsonPropertyName("cashierName")] public string CashierName { get; set; } = "";
+    [JsonPropertyName("isVoided")] public bool? IsVoided { get; set; }
+    [JsonPropertyName("voidedAt")] public string? VoidedAt { get; set; }
+    [JsonPropertyName("voidedBy")] public string? VoidedBy { get; set; }
+    [JsonPropertyName("voidReason")] public string? VoidReason { get; set; }
+    [JsonPropertyName("voidCreditNoteNumber")] public string? VoidCreditNoteNumber { get; set; }
 
+    [JsonIgnore] public bool Voided => IsVoided == true;
+    [JsonIgnore] public string DisplayStatus => Voided ? $"VOIDED ({VoidCreditNoteNumber ?? "CN"})" : PraSyncStatus;
     [JsonIgnore] public string GrandTotalLabel => $"PKR {(TaxBreakdown?.GrandTotal ?? 0):N0}";
     [JsonIgnore] public string ShortDate => DateTimeOffset.TryParse(CreatedAt, out var dt) ? dt.ToLocalTime().ToString("dd MMM HH:mm") : CreatedAt;
     [JsonIgnore] public string CustomerOrTable => !string.IsNullOrWhiteSpace(CustomerName) ? CustomerName! : (!string.IsNullOrWhiteSpace(TableNumber) ? $"Table {TableNumber}" : OrderType);
@@ -231,7 +249,46 @@ public sealed class Order
 public sealed class CreateOrderResponse
 {
     [JsonPropertyName("order")] public Order? Order { get; set; }
+    [JsonPropertyName("praPayload")] public System.Text.Json.JsonElement? PraPayload { get; set; }
+    [JsonPropertyName("fiscalMode")] public string? FiscalMode { get; set; }
+    [JsonPropertyName("localImsUrl")] public string? LocalImsUrl { get; set; }
+    [JsonPropertyName("praError")] public string? PraError { get; set; }
     [JsonPropertyName("db")] public WorkspaceState? Db { get; set; }
+    [JsonPropertyName("error")] public string? Error { get; set; }
+}
+
+public sealed class VoidOrderResponse
+{
+    [JsonPropertyName("order")] public Order? Order { get; set; }
+    [JsonPropertyName("creditNoteNumber")] public string? CreditNoteNumber { get; set; }
+    [JsonPropertyName("creditNotePraPayload")] public System.Text.Json.JsonElement? CreditNotePraPayload { get; set; }
+    [JsonPropertyName("fiscalMode")] public string? FiscalMode { get; set; }
+    [JsonPropertyName("localImsUrl")] public string? LocalImsUrl { get; set; }
+    [JsonPropertyName("db")] public WorkspaceState? Db { get; set; }
+    [JsonPropertyName("error")] public string? Error { get; set; }
+}
+
+public sealed class PraConnectionCheck
+{
+    [JsonPropertyName("label")] public string Label { get; set; } = "";
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("detail")] public string Detail { get; set; } = "";
+}
+
+public sealed class PraTestConnectionResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("authority")] public string Authority { get; set; } = "";
+    [JsonPropertyName("mode")] public string Mode { get; set; } = "";
+    [JsonPropertyName("cloudEndpoint")] public string? CloudEndpoint { get; set; }
+    [JsonPropertyName("localImsUrl")] public string? LocalImsUrl { get; set; }
+    [JsonPropertyName("checks")] public List<PraConnectionCheck> Checks { get; set; } = new();
+}
+
+public sealed class PraSyncResponse
+{
+    [JsonPropertyName("order")] public Order? Order { get; set; }
+    [JsonPropertyName("alreadySynced")] public bool AlreadySynced { get; set; }
     [JsonPropertyName("error")] public string? Error { get; set; }
 }
 
@@ -503,6 +560,7 @@ public sealed class QueuedOfflineOrder
 {
     public long RowId { get; set; }
     public string TenantId { get; set; } = "";
+    public string UserId { get; set; } = "";
     public string IdempotencyKey { get; set; } = "";
     public string PayloadJson { get; set; } = "";
     public string Summary { get; set; } = "";

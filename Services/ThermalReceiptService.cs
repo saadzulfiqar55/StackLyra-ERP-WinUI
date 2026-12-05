@@ -5,7 +5,7 @@ namespace StackLyra_ERP_WinUI.Services;
 
 /// <summary>
 /// Generates 80mm thermal POS receipts, Kitchen Order Tickets (KOT), and raw ESC/POS byte streams.
-/// Demonstrates native Windows desktop printing capability alongside the StackLyra Web ERP.
+/// Supports PRA Punjab & FBR Pakistan fiscal headers, POS service fee, and Void/Credit Note banners.
 /// </summary>
 public static class ThermalReceiptService
 {
@@ -15,6 +15,17 @@ public static class ThermalReceiptService
     {
         var sb = new StringBuilder();
         var brand = tenant?.DisplayTitle ?? pra?.RestaurantName ?? "StackLyra ERP";
+        var authority = pra?.ResolvedAuthority == "FBR_PAKISTAN" ? "FBR" : "PRA";
+
+        if (order.Voided)
+        {
+            sb.AppendLine(Center("*** VOIDED / CREDIT NOTE ***"));
+            if (!string.IsNullOrWhiteSpace(order.VoidCreditNoteNumber))
+                sb.AppendLine(Center($"Credit Note: {order.VoidCreditNoteNumber}"));
+            if (!string.IsNullOrWhiteSpace(order.VoidReason))
+                sb.AppendLine(Center($"Reason: {order.VoidReason}"));
+            sb.AppendLine(Divider('='));
+        }
 
         sb.AppendLine(Center(brand.ToUpperInvariant()));
         if (!string.IsNullOrWhiteSpace(pra?.BranchName))
@@ -51,6 +62,8 @@ public static class ThermalReceiptService
                 sb.AppendLine(Pair("Discount:", $"-PKR {order.DiscountAmount:N0}"));
             if (order.TaxBreakdown.ServiceCharge > 0)
                 sb.AppendLine(Pair("Service Charge:", $"PKR {order.TaxBreakdown.ServiceCharge:N0}"));
+            if ((order.TaxBreakdown.PosServiceFee ?? 0) > 0)
+                sb.AppendLine(Pair($"{authority} POS Fee:", $"PKR {order.TaxBreakdown.PosServiceFee:N0}"));
             sb.AppendLine(Pair($"Sales Tax ({order.TaxBreakdown.EffectiveTaxRateLabel}):", $"PKR {order.TaxBreakdown.TotalSalesTax:N0}"));
             sb.AppendLine(Divider('='));
             sb.AppendLine(Pair("GRAND TOTAL:", $"PKR {order.TaxBreakdown.GrandTotal:N0}"));
@@ -68,12 +81,12 @@ public static class ThermalReceiptService
         if (!string.IsNullOrWhiteSpace(order.PraInvoiceNumber))
         {
             sb.AppendLine(Divider('-'));
-            sb.AppendLine(Center($"PRA Invoice: {order.PraInvoiceNumber}"));
+            sb.AppendLine(Center($"{authority} Invoice: {order.PraInvoiceNumber}"));
             sb.AppendLine(Center($"Sync Status: {order.PraSyncStatus}"));
         }
 
         sb.AppendLine(Divider('='));
-        sb.AppendLine(Center("Powered by StackLyra ERP Windows"));
+        sb.AppendLine(Center($"Powered by StackLyra ERP v{AppConfig.AppVersion}"));
         sb.AppendLine(Center("Thank you for your business!"));
         return sb.ToString();
     }
@@ -109,17 +122,11 @@ public static class ThermalReceiptService
     public static byte[] BuildEscPosBytes(string receiptText, bool openCashDrawer = false)
     {
         using var ms = new MemoryStream();
-        // ESC @ (Initialize printer)
-        ms.Write(new byte[] { 0x1B, 0x40 });
+        ms.Write(new byte[] { 0x1B, 0x40 }); // ESC @
         if (openCashDrawer)
-        {
-            // ESC p 0 25 250 (Kick RJ11 cash drawer on pin 2)
-            ms.Write(new byte[] { 0x1B, 0x70, 0x00, 0x19, 0xFA });
-        }
-        var textBytes = Encoding.ASCII.GetBytes(receiptText + "\n\n\n\n");
-        ms.Write(textBytes);
-        // GS V 66 0 (Partial cut)
-        ms.Write(new byte[] { 0x1D, 0x56, 0x42, 0x00 });
+            ms.Write(new byte[] { 0x1B, 0x70, 0x00, 0x19, 0xFA }); // RJ11 drawer kick
+        ms.Write(Encoding.ASCII.GetBytes(receiptText + "\n\n\n\n"));
+        ms.Write(new byte[] { 0x1D, 0x56, 0x42, 0x00 }); // GS V partial cut
         return ms.ToArray();
     }
 

@@ -8,5 +8,6 @@ namespace StackLyra_ERP_WinUI.Services;
 public static class AppConfig
 {
     public const string ApiBaseUrl = "https://app.stacklyra.com";
-    public const string AppVersion = "0.5.0";
+    public const string AppVersion = "0.9.1";
+    public const string ReleaseStage = "Release Candidate";
 }

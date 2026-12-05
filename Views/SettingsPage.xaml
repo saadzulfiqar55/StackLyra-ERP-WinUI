@@ -6,13 +6,25 @@
     xmlns:controls="using:StackLyra_ERP_WinUI.Controls"
     Background="Transparent">
 
-    <!-- Classic Windows 11 Settings Page Layout using uniform-width Fluent Expanders -->
-    <ScrollViewer Padding="28,20,28,28" VerticalScrollBarVisibility="Auto">
-        <Grid MaxWidth="940" HorizontalAlignment="Stretch">
-            <StackPanel Spacing="10" HorizontalAlignment="Stretch">
-                <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,6" />
+    <!-- Classic Windows 11 Settings Page Layout: Pinned Header + Left-Anchored Responsive Column -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-                <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
+        <StackPanel Grid.Row="0" Padding="28,20,28,10">
+            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid Padding="28,4,28,28">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="1020" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Spacing="10" HorizontalAlignment="Stretch">
+                    <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="True" />
 
                 <TextBlock Text="Application" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,8,0,2" />
 
@@ -47,7 +59,7 @@
                             </Grid.ColumnDefinitions>
                             <FontIcon Grid.Column="0" FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE895;" FontSize="18" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="Offline SQLite outbox" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="Offline SQLite outbox (user-bound)" Style="{StaticResource BodyStrongTextBlockStyle}" />
                                 <TextBlock x:Name="SqlitePathText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </Grid>
@@ -62,7 +74,7 @@
                 <!-- Workspace & Operations -->
                 <TextBlock x:Name="WorkspaceSectionLabel" Text="Workspace &amp; operations" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,12,0,2" />
 
-                <!-- PRA Tax & Branding Expander -->
+                <!-- PRA Punjab / FBR Pakistan Fiscal & Branding Expander (v0.9.1 parity) -->
                 <Expander x:Name="PraSettingsCard" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsExpanded="True">
                     <Expander.Header>
                         <Grid ColumnSpacing="14" Padding="0,8">
@@ -72,14 +84,63 @@
                             </Grid.ColumnDefinitions>
                             <FontIcon Grid.Column="0" FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE8C7;" FontSize="18" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1">
-                                <TextBlock Text="PRA e-IMS tax &amp; workspace branding" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Text="Persists immediately to Supabase for Web, Windows, and Android" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="PRA Punjab / FBR Pakistan fiscalization &amp; branding" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="Multi-tenant fiscal authority, Cloud API or Local Windows IMS.exe (localhost:8524), tax rates &amp; POS fee" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Grid>
                     </Expander.Header>
 
                     <StackPanel Spacing="12">
                         <TextBox x:Name="BrandNameBox" Header="Workspace display name" />
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="FiscalAuthorityCombo" Grid.Column="0" Header="Tax authority" HorizontalAlignment="Stretch">
+                                <ComboBoxItem Content="PRA Punjab (e-IMS)" Tag="PRA_PUNJAB" />
+                                <ComboBoxItem Content="FBR Pakistan (Tier-1 Retail)" Tag="FBR_PAKISTAN" />
+                            </ComboBox>
+                            <ComboBox x:Name="IntegrationModeCombo" Grid.Column="1" Header="Integration mode" HorizontalAlignment="Stretch">
+                                <ComboBoxItem Content="Simulated Sandbox Preview" Tag="SIMULATED" />
+                                <ComboBoxItem Content="Direct Cloud API (HTTPS)" Tag="CLOUD_API" />
+                                <ComboBoxItem Content="Local Windows IMS (localhost:8524)" Tag="LOCAL_IMS" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="PosIdBox" Grid.Column="0" Header="Numeric POS ID" PlaceholderText="e.g. 966123" />
+                            <TextBox x:Name="NtnBox" Grid.Column="1" Header="NTN" PlaceholderText="e.g. 1234567-8" />
+                            <TextBox x:Name="StrnBox" Grid.Column="2" Header="STRN" PlaceholderText="Optional" />
+                            <NumberBox x:Name="PosServiceFeeBox" Grid.Column="3" Header="POS fee (PKR)" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact" />
+                        </Grid>
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="CloudEndpointBox" Grid.Column="0" Header="Cloud endpoint URL (optional override)" PlaceholderText="Default official PRA / FBR endpoint" />
+                            <TextBox x:Name="LocalImsUrlBox" Grid.Column="1" Header="Local IMS.exe URL" PlaceholderText="http://localhost:8524/api/IMSFiscal/GetInvoiceNumberByModel" />
+                        </Grid>
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <PasswordBox x:Name="PraTokenBox" Grid.Column="0" Header="Bearer API token (AES-256-GCM encrypted on server)" PlaceholderText="Leave blank to keep existing token" />
+                            <CheckBox x:Name="ClearTokenCheck" Grid.Column="1" Content="Clear saved token" VerticalAlignment="Bottom" />
+                        </Grid>
+                        <TextBlock x:Name="TokenStatusText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
                         <Grid ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -92,7 +153,11 @@
                             <NumberBox x:Name="RetailTaxBox" Grid.Column="2" Header="Retail GST (%)" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact" />
                             <NumberBox x:Name="ServiceChargeBox" Grid.Column="3" Header="Service (%)" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact" />
                         </Grid>
-                        <Button Content="Save changes" Style="{StaticResource AccentButtonStyle}" Click="OnSavePraClick" HorizontalAlignment="Left" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Content="Save changes" Style="{StaticResource AccentButtonStyle}" Click="OnSavePraClick" />
+                            <Button x:Name="TestPraBtn" Content="Test PRA / FBR connection" Click="OnTestPraConnectionClick" />
+                        </StackPanel>
                     </StackPanel>
                 </Expander>
 
@@ -159,17 +224,18 @@
                             <controls:StackLyraLogoMark Grid.Column="0" Width="32" Height="32" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="StackLyra ERP for Windows" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Text="Version 0.5.0 · WinUI 3 · Windows App SDK · .NET 10" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="Version 0.9.1 · Release Candidate · WinUI 3 · Windows App SDK · .NET 10" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Grid>
                     </Expander.Header>
 
                     <StackPanel Spacing="6">
-                        <TextBlock Text="Native Windows multi-tenant SaaS desktop client for StackLyra ERP." TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="Native Windows multi-tenant SaaS desktop client aligned with StackLyra ERP v0.9.1 (PRA Punjab / FBR Pakistan fiscalization, Local IMS.exe bridge, POS void/credit notes, universal idempotency)." TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <HyperlinkButton Content="github.com/saadzulfiqar55" NavigateUri="https://github.com/saadzulfiqar55" Padding="0" />
                     </StackPanel>
                 </Expander>
-            </StackPanel>
-        </Grid>
-    </ScrollViewer>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
 </Page>

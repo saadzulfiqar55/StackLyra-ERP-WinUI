@@ -5,7 +5,8 @@ using StackLyra_ERP_WinUI.Models;
 namespace StackLyra_ERP_WinUI.Services;
 
 /// <summary>
-/// Tenant-scoped local SQLite persistence for offline-first POS & crash recovery.
+/// Tenant- and user-scoped local SQLite persistence for offline-first POS & durable failed-sync review.
+/// Aligns with StackLyra ERP v0.9.1 user-bound outbox isolation.
 /// Stored in %LocalAppData%\StackLyraERP\stacklyra_offline.db with WAL mode enabled.
 /// </summary>
 public sealed class OfflineStoreService
@@ -51,6 +52,7 @@ public sealed class OfflineStoreService
             CREATE TABLE IF NOT EXISTS outbox_orders (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 tenant_id TEXT NOT NULL,
+                user_id TEXT NOT NULL DEFAULT '',
                 idempotency_key TEXT NOT NULL UNIQUE,
                 payload_json TEXT NOT NULL,
                 summary TEXT NOT NULL,
@@ -62,6 +64,18 @@ public sealed class OfflineStoreService
             CREATE INDEX IF NOT EXISTS idx_outbox_tenant_status ON outbox_orders(tenant_id, status);
             """;
         cmd.ExecuteNonQuery();
+
+        // Safe upgrade for existing local SQLite databases created before v0.9.1 user-bound outbox
+        try
+        {
+            using var alter = conn.CreateCommand();
+            alter.CommandText = "ALTER TABLE outbox_orders ADD COLUMN user_id TEXT NOT NULL DEFAULT ''";
+            alter.ExecuteNonQuery();
+        }
+        catch (SqliteException)
+        {
+            // Column already exists.
+        }
     }
 
     public string? GetSetting(string key)
@@ -119,7 +133,7 @@ public sealed class OfflineStoreService
         return JsonSerializer.Deserialize<WorkspaceState>(json, StackLyraApiClient.JsonOptions);
     }
 
-    public void EnqueueOfflineOrder(string tenantId, string idempotencyKey, object payload, string summary, double estimatedTotalPkr)
+    public void EnqueueOfflineOrder(string tenantId, string userId, string idempotencyKey, object payload, string summary, double estimatedTotalPkr)
     {
         var json = JsonSerializer.Serialize(payload, StackLyraApiClient.JsonOptions);
         using var conn = new SqliteConnection(_connectionString);
@@ -127,10 +141,11 @@ public sealed class OfflineStoreService
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             INSERT OR IGNORE INTO outbox_orders
-            (tenant_id, idempotency_key, payload_json, summary, estimated_total_pkr, created_at, status)
-            VALUES ($tid, $key, $json, $sum, $tot, $at, 'PENDING')
+            (tenant_id, user_id, idempotency_key, payload_json, summary, estimated_total_pkr, created_at, status)
+            VALUES ($tid, $uid, $key, $json, $sum, $tot, $at, 'PENDING')
             """;
         cmd.Parameters.AddWithValue("$tid", tenantId);
+        cmd.Parameters.AddWithValue("$uid", userId ?? "");
         cmd.Parameters.AddWithValue("$key", idempotencyKey);
         cmd.Parameters.AddWithValue("$json", json);
         cmd.Parameters.AddWithValue("$sum", summary);
@@ -139,19 +154,25 @@ public sealed class OfflineStoreService
         cmd.ExecuteNonQuery();
     }
 
-    public List<QueuedOfflineOrder> ListPendingOrders(string tenantId)
+    /// <summary>Lists all unsynced orders for this tenant and user (including legacy unbound rows if userId matches or is empty).</summary>
+    public List<QueuedOfflineOrder> ListPendingOrders(string tenantId, string? userId = null, bool includeFailed = true)
     {
         var list = new List<QueuedOfflineOrder>();
         using var conn = new SqliteConnection(_connectionString);
         conn.Open();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT id, tenant_id, idempotency_key, payload_json, summary, estimated_total_pkr, created_at, status, last_error
+        var statusFilter = includeFailed ? "status <> 'SYNCED'" : "status IN ('PENDING', 'RETRY')";
+        var userClause = string.IsNullOrWhiteSpace(userId) ? "" : " AND (user_id = $uid OR user_id = '')";
+        cmd.CommandText = $"""
+            SELECT id, tenant_id, user_id, idempotency_key, payload_json, summary, estimated_total_pkr, created_at, status, last_error
             FROM outbox_orders
-            WHERE tenant_id = $tid AND status <> 'SYNCED'
+            WHERE tenant_id = $tid AND {statusFilter}{userClause}
             ORDER BY id ASC
             """;
         cmd.Parameters.AddWithValue("$tid", tenantId);
+        if (!string.IsNullOrWhiteSpace(userId))
+            cmd.Parameters.AddWithValue("$uid", userId);
+
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
@@ -159,13 +180,14 @@ public sealed class OfflineStoreService
             {
                 RowId = reader.GetInt64(0),
                 TenantId = reader.GetString(1),
-                IdempotencyKey = reader.GetString(2),
-                PayloadJson = reader.GetString(3),
-                Summary = reader.GetString(4),
-                EstimatedTotalPkr = reader.GetDouble(5),
-                CreatedAt = reader.GetString(6),
-                Status = reader.GetString(7),
-                LastError = reader.IsDBNull(8) ? null : reader.GetString(8)
+                UserId = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                IdempotencyKey = reader.GetString(3),
+                PayloadJson = reader.GetString(4),
+                Summary = reader.GetString(5),
+                EstimatedTotalPkr = reader.GetDouble(6),
+                CreatedAt = reader.GetString(7),
+                Status = reader.GetString(8),
+                LastError = reader.IsDBNull(9) ? null : reader.GetString(9)
             });
         }
         return list;
@@ -181,12 +203,23 @@ public sealed class OfflineStoreService
         cmd.ExecuteNonQuery();
     }
 
-    public void MarkOrderError(long rowId, string error)
+    public void MarkOrderRetry(long rowId, string error)
     {
         using var conn = new SqliteConnection(_connectionString);
         conn.Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "UPDATE outbox_orders SET status = 'RETRY', last_error = $err WHERE id = $id";
+        cmd.Parameters.AddWithValue("$id", rowId);
+        cmd.Parameters.AddWithValue("$err", error);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void MarkOrderFailed(long rowId, string error)
+    {
+        using var conn = new SqliteConnection(_connectionString);
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE outbox_orders SET status = 'FAILED', last_error = $err WHERE id = $id";
         cmd.Parameters.AddWithValue("$id", rowId);
         cmd.Parameters.AddWithValue("$err", error);
         cmd.ExecuteNonQuery();

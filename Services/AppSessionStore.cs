@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.UI.Xaml;
 using StackLyra_ERP_WinUI.Models;
 
@@ -5,7 +6,7 @@ namespace StackLyra_ERP_WinUI.Services;
 
 /// <summary>
 /// Central application store holding the active SaaS tenant session, workspace state,
-/// RBAC permission matrix, and offline SQLite outbox sync coordination.
+/// RBAC permission matrix, subscription entitlement state, and user-bound offline outbox sync.
 /// </summary>
 public sealed class AppSessionStore
 {
@@ -21,8 +22,8 @@ public sealed class AppSessionStore
     public TenantSummary? Summary { get; private set; }
     public bool IsOnline { get; private set; } = true;
     public int PendingOutboxCount { get; private set; }
+    public int FailedOutboxCount { get; private set; }
     public string LastSyncMessage { get; private set; } = "Not synced yet";
-
     public string? PendingSignInNotice { get; set; }
 
     public event Action? StateChanged;
@@ -67,6 +68,7 @@ public sealed class AppSessionStore
         State = null;
         Summary = null;
         PendingOutboxCount = 0;
+        FailedOutboxCount = 0;
         PendingSignInNotice = "Your session expired or was signed out from another device. Please sign in again.";
         NotifyChanged();
         SessionExpired?.Invoke(reason);
@@ -91,6 +93,24 @@ public sealed class AppSessionStore
         set => OfflineStore.SetSetting("app_theme", value.ToString());
     }
 
+    public bool IsSubscriptionReadOnly
+    {
+        get
+        {
+            if (Tenant == null) return false;
+            if (Tenant.Status is "SUSPENDED" or "PAST_DUE") return true;
+            var sub = Tenant.Subscription;
+            if (sub != null && !string.IsNullOrWhiteSpace(sub.CurrentPeriodEnd) &&
+                DateTimeOffset.TryParse(sub.CurrentPeriodEnd, out var endDt) &&
+                endDt < DateTimeOffset.UtcNow &&
+                Tenant.Status == "TRIALING")
+            {
+                return true;
+            }
+            return false;
+        }
+    }
+
     public bool HasPermission(string permission)
     {
         if (CurrentUser == null) return false;
@@ -111,10 +131,7 @@ public sealed class AppSessionStore
                 return true;
             }
         }
-        catch
-        {
-            // Server offline or unauthenticated.
-        }
+        catch { }
         return false;
     }
 
@@ -184,26 +201,32 @@ public sealed class AppSessionStore
         NotifyChanged();
     }
 
-    public async Task<(int synced, int failed)> SyncOfflineOutboxAsync()
+    public async Task<(int synced, int retrying, int failed)> SyncOfflineOutboxAsync()
     {
-        if (Tenant == null) return (0, 0);
-        var pending = OfflineStore.ListPendingOrders(Tenant.Id);
-        int synced = 0, failed = 0;
+        if (Tenant == null || CurrentUser == null) return (0, 0, 0);
+        var pending = OfflineStore.ListPendingOrders(Tenant.Id, CurrentUser.Id, includeFailed: false);
+        int synced = 0, retrying = 0, failed = 0;
 
         foreach (var item in pending)
         {
             try
             {
-                var resp = await Api.ReplayOrderJsonAsync(item.PayloadJson);
+                var resp = await Api.ReplayOrderJsonAsync(item.PayloadJson, item.IdempotencyKey);
                 OfflineStore.MarkOrderSynced(item.RowId);
                 if (resp.Db != null)
                     State = resp.Db;
                 synced++;
             }
+            catch (ApiException ex) when ((int)ex.StatusCode >= 400 && (int)ex.StatusCode < 500 && ex.StatusCode != HttpStatusCode.RequestTimeout && (int)ex.StatusCode != 429)
+            {
+                // Durable rejection (e.g. insufficient stock, locked period, 409 mismatch) — move to FAILED for review
+                OfflineStore.MarkOrderFailed(item.RowId, ex.Message);
+                failed++;
+            }
             catch (Exception ex)
             {
-                OfflineStore.MarkOrderError(item.RowId, ex.Message);
-                failed++;
+                OfflineStore.MarkOrderRetry(item.RowId, ex.Message);
+                retrying++;
             }
         }
 
@@ -217,12 +240,20 @@ public sealed class AppSessionStore
             UpdateOutboxCount();
             NotifyChanged();
         }
-        return (synced, failed);
+        return (synced, retrying, failed);
     }
 
     public void UpdateOutboxCount()
     {
-        PendingOutboxCount = Tenant == null ? 0 : OfflineStore.ListPendingOrders(Tenant.Id).Count;
+        if (Tenant == null || CurrentUser == null)
+        {
+            PendingOutboxCount = 0;
+            FailedOutboxCount = 0;
+            return;
+        }
+        var all = OfflineStore.ListPendingOrders(Tenant.Id, CurrentUser.Id, includeFailed: true);
+        PendingOutboxCount = all.Count(x => x.Status is "PENDING" or "RETRY");
+        FailedOutboxCount = all.Count(x => x.Status == "FAILED");
     }
 
     public async Task SignOutAsync()
@@ -234,6 +265,7 @@ public sealed class AppSessionStore
         State = null;
         Summary = null;
         PendingOutboxCount = 0;
+        FailedOutboxCount = 0;
         NotifyChanged();
     }
 

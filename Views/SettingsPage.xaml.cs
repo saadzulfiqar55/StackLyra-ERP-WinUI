@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using StackLyra_ERP_WinUI.Services;
@@ -43,6 +44,29 @@ public sealed partial class SettingsPage : Page
 
         var pra = store.State?.PraConfig;
         BrandNameBox.Text = store.Tenant?.DisplayTitle ?? "";
+
+        FiscalAuthorityCombo.SelectedIndex = pra?.ResolvedAuthority == "FBR_PAKISTAN" ? 1 : 0;
+        IntegrationModeCombo.SelectedIndex = pra?.ResolvedMode switch
+        {
+            "CLOUD_API" => 1,
+            "LOCAL_IMS" => 2,
+            _ => 0
+        };
+
+        PosIdBox.Text = pra?.PosId ?? "";
+        NtnBox.Text = pra?.Ntn ?? "";
+        StrnBox.Text = pra?.Strn ?? "";
+        PosServiceFeeBox.Value = pra?.PosServiceFeePkr ?? 0;
+        CloudEndpointBox.Text = pra?.ImsEndpointUrl ?? "";
+        LocalImsUrlBox.Text = string.IsNullOrWhiteSpace(pra?.LocalImsUrl)
+            ? LocalImsBridgeService.DefaultLocalImsUrl
+            : pra.LocalImsUrl;
+        PraTokenBox.Password = "";
+        ClearTokenCheck.IsChecked = false;
+        TokenStatusText.Text = pra?.HasApiToken == true
+            ? "Status: Encrypted Bearer API token is saved on the server."
+            : "Status: No Bearer API token configured yet.";
+
         CashTaxBox.Value = pra?.CashTaxRate ?? 16;
         CardTaxBox.Value = pra?.CardTaxRate ?? 5;
         RetailTaxBox.Value = pra?.RetailTaxRate ?? 18;
@@ -75,13 +99,14 @@ public sealed partial class SettingsPage : Page
     {
         OutboxPanel.Children.Clear();
         var tid = AppSessionStore.Current.Tenant?.Id;
+        var uid = AppSessionStore.Current.CurrentUser?.Id;
         var secondary = ThemeHelper.TextSecondary(this);
         if (string.IsNullOrWhiteSpace(tid)) return;
 
-        var items = AppSessionStore.Current.OfflineStore.ListPendingOrders(tid);
+        var items = AppSessionStore.Current.OfflineStore.ListPendingOrders(tid, uid, includeFailed: true);
         if (items.Count == 0)
         {
-            OutboxPanel.Children.Add(new TextBlock { Text = "No pending offline orders. All POS sales are synced.", Foreground = secondary });
+            OutboxPanel.Children.Add(new TextBlock { Text = "No pending or failed offline orders for your user profile.", Foreground = secondary });
             return;
         }
 
@@ -92,11 +117,24 @@ public sealed partial class SettingsPage : Page
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             var info = new StackPanel();
-            info.Children.Add(new TextBlock { Text = $"{item.Summary} · {item.TotalLabel} ({item.Status})", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-            info.Children.Add(new TextBlock { Text = $"Key: {item.IdempotencyKey}  {item.LastError}", FontSize = 11, Foreground = secondary });
+            var title = new TextBlock
+            {
+                Text = $"{item.Summary} · {item.TotalLabel} [{item.Status}]",
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+            };
+            if (item.Status == "FAILED")
+                title.Foreground = ThemeHelper.CriticalText(this);
+            info.Children.Add(title);
+            info.Children.Add(new TextBlock
+            {
+                Text = $"Key: {item.IdempotencyKey}  {item.LastError}",
+                FontSize = 11,
+                Foreground = secondary,
+                TextWrapping = TextWrapping.Wrap
+            });
             Grid.SetColumn(info, 0);
 
-            var delBtn = new Button { Content = "Discard" };
+            var delBtn = new Button { Content = "Discard", VerticalAlignment = VerticalAlignment.Center };
             delBtn.Click += (_, _) =>
             {
                 AppSessionStore.Current.OfflineStore.DeleteQueuedOrder(item.RowId);
@@ -185,6 +223,9 @@ public sealed partial class SettingsPage : Page
 
     private async void OnSavePraClick(object sender, RoutedEventArgs e)
     {
+        var authority = (FiscalAuthorityCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "PRA_PUNJAB";
+        var mode = (IntegrationModeCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "SIMULATED";
+
         try
         {
             var updated = await AppSessionStore.Current.Api.UpdateStateAsync(new
@@ -192,6 +233,17 @@ public sealed partial class SettingsPage : Page
                 branding = new { displayName = BrandNameBox.Text.Trim() },
                 praConfig = new
                 {
+                    fiscalAuthority = authority,
+                    integrationMode = mode,
+                    praLiveMode = mode != "SIMULATED",
+                    posId = PosIdBox.Text.Trim(),
+                    ntn = NtnBox.Text.Trim(),
+                    strn = StrnBox.Text.Trim(),
+                    imsEndpointUrl = CloudEndpointBox.Text.Trim(),
+                    localImsUrl = LocalImsUrlBox.Text.Trim(),
+                    posServiceFeePkr = double.IsNaN(PosServiceFeeBox.Value) ? 0 : PosServiceFeeBox.Value,
+                    apiToken = PraTokenBox.Password.Trim(),
+                    clearApiToken = ClearTokenCheck.IsChecked == true,
                     cashTaxRate = double.IsNaN(CashTaxBox.Value) ? 16 : CashTaxBox.Value,
                     cardTaxRate = double.IsNaN(CardTaxBox.Value) ? 5 : CardTaxBox.Value,
                     retailTaxRate = double.IsNaN(RetailTaxBox.Value) ? 18 : RetailTaxBox.Value,
@@ -199,7 +251,7 @@ public sealed partial class SettingsPage : Page
                 }
             });
             AppSessionStore.Current.ApplyUpdatedState(updated);
-            ShowStatus(InfoBarSeverity.Success, "Saved", "PRA tax rates and branding updated across Web and Windows.");
+            ShowStatus(InfoBarSeverity.Success, "Saved", "Fiscal configuration and workspace branding updated across Web and Windows.");
         }
         catch (Exception ex)
         {
@@ -207,14 +259,48 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private async void OnTestPraConnectionClick(object sender, RoutedEventArgs e)
+    {
+        TestPraBtn.IsEnabled = false;
+        try
+        {
+            var result = await AppSessionStore.Current.Api.TestPraConnectionAsync();
+            var sb = new StringBuilder();
+            foreach (var c in result.Checks)
+                sb.AppendLine($"{(c.Ok ? "[OK]" : "[FAIL]")} {c.Label}: {c.Detail}");
+
+            if (string.Equals(result.Mode, "LOCAL_IMS", StringComparison.OrdinalIgnoreCase))
+            {
+                var (localOk, localDetail) = await LocalImsBridgeService.ProbeLocalImsAsync(result.LocalImsUrl);
+                sb.AppendLine($"{(localOk ? "[OK]" : "[FAIL]")} Windows Local IMS Probe: {localDetail}");
+            }
+
+            await new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = result.Ok ? "Fiscal Diagnostics Passed" : "Fiscal Diagnostics Attention Needed",
+                Content = new TextBlock { Text = sb.ToString().TrimEnd(), TextWrapping = TextWrapping.Wrap },
+                CloseButtonText = "Close"
+            }.ShowAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(InfoBarSeverity.Error, "Connection test failed", ex.Message);
+        }
+        finally
+        {
+            TestPraBtn.IsEnabled = true;
+        }
+    }
+
     private async void OnSyncOutboxClick(object sender, RoutedEventArgs e)
     {
-        var (synced, failed) = await AppSessionStore.Current.SyncOfflineOutboxAsync();
+        var (synced, retrying, failed) = await AppSessionStore.Current.SyncOfflineOutboxAsync();
         RenderOutbox();
         ShowStatus(
-            failed == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning,
+            failed == 0 && retrying == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning,
             "Outbox sync complete",
-            $"Synced {synced} order(s); {failed} remaining.");
+            $"Synced: {synced} · Retrying: {retrying} · Rejected: {failed}");
     }
 
     private void ShowStatus(InfoBarSeverity sev, string title, string message)

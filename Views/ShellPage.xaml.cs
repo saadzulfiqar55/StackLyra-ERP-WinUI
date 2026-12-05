@@ -121,10 +121,11 @@ public sealed partial class ShellPage : Page
         NavAccounting.Visibility = store.HasPermission("accounting:ledger:view") ? Visibility.Visible : Visibility.Collapsed;
         NavHr.Visibility = store.HasPermission("inventory:adjust") ? Visibility.Visible : Visibility.Collapsed;
 
-        // Native InfoBadge for queued offline POS orders
-        if (store.PendingOutboxCount > 0)
+        // Native InfoBadge for queued/failed offline POS orders
+        int totalOutbox = store.PendingOutboxCount + store.FailedOutboxCount;
+        if (totalOutbox > 0)
         {
-            PosOutboxBadge.Value = store.PendingOutboxCount;
+            PosOutboxBadge.Value = totalOutbox;
             PosOutboxBadge.Visibility = Visibility.Visible;
             SyncOutboxMenuItem.Text = $"Sync offline orders ({store.PendingOutboxCount})";
         }
@@ -134,8 +135,16 @@ public sealed partial class ShellPage : Page
             SyncOutboxMenuItem.Text = "Sync offline orders";
         }
 
-        // Show native InfoBar only when offline or outbox has pending orders
-        if (!store.IsOnline)
+        // Show native InfoBar for subscription read-only, offline mode, pending outbox, or failed sync review
+        if (store.IsSubscriptionReadOnly)
+        {
+            ConnectivityBar.Severity = InfoBarSeverity.Error;
+            ConnectivityBar.Title = "Workspace read-only";
+            ConnectivityBar.Message = $"Subscription status is {tenant?.Status}. Contact billing to resume mutations.";
+            ConnectivityActionBtn.Content = "Refresh";
+            ConnectivityBar.IsOpen = true;
+        }
+        else if (!store.IsOnline)
         {
             ConnectivityBar.Severity = InfoBarSeverity.Warning;
             ConnectivityBar.Title = "Working offline";
@@ -143,6 +152,14 @@ public sealed partial class ShellPage : Page
                 ? $"Using local SQLite cache · {store.PendingOutboxCount} POS order(s) queued for sync."
                 : "Using local SQLite cache until connection to StackLyra API is restored.";
             ConnectivityActionBtn.Content = store.PendingOutboxCount > 0 ? "Sync now" : "Reconnect";
+            ConnectivityBar.IsOpen = true;
+        }
+        else if (store.FailedOutboxCount > 0)
+        {
+            ConnectivityBar.Severity = InfoBarSeverity.Warning;
+            ConnectivityBar.Title = "Failed offline sync requires review";
+            ConnectivityBar.Message = $"{store.FailedOutboxCount} queued order(s) were rejected by the server. Open Settings → Offline SQLite outbox to inspect or discard.";
+            ConnectivityActionBtn.Content = "Open Settings";
             ConnectivityBar.IsOpen = true;
         }
         else if (store.PendingOutboxCount > 0)
@@ -242,20 +259,29 @@ public sealed partial class ShellPage : Page
 
     private async void OnConnectivityActionClick(object sender, RoutedEventArgs e)
     {
-        if (AppSessionStore.Current.PendingOutboxCount > 0)
+        var store = AppSessionStore.Current;
+        if (store.FailedOutboxCount > 0 && store.IsOnline && !store.IsSubscriptionReadOnly)
+        {
+            NavView.SelectedItem = NavView.SettingsItem;
+        }
+        else if (store.PendingOutboxCount > 0)
+        {
             OnSyncOutboxClick(sender, e);
+        }
         else
-            await AppSessionStore.Current.RefreshWorkspaceAsync();
+        {
+            await store.RefreshWorkspaceAsync();
+        }
     }
 
     private async void OnSyncOutboxClick(object sender, RoutedEventArgs e)
     {
-        var (synced, failed) = await AppSessionStore.Current.SyncOfflineOutboxAsync();
+        var (synced, retrying, failed) = await AppSessionStore.Current.SyncOfflineOutboxAsync();
         await new ContentDialog
         {
             XamlRoot = XamlRoot,
             Title = "Offline sync complete",
-            Content = $"Synced: {synced} order(s)\nRemaining: {failed} order(s)",
+            Content = $"Synced: {synced} order(s)\nRetrying (network): {retrying}\nRejected (review in Settings): {failed}",
             CloseButtonText = "OK"
         }.ShowAsync();
     }

@@ -9,31 +9,67 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
+        <Grid Grid.Row="0" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="Sales &amp; Orders" Style="{StaticResource TitleTextBlockStyle}" />
-                <TextBlock Text="Live POS orders from Supabase · Click any order to inspect or reprint receipt" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="Server-backed sales register · Click any order to reprint, void/refund, or retry PRA/FBR sync" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
-            <CommandBar HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" Background="Transparent">
+            <CommandBar Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" OverflowButtonVisibility="Collapsed" Background="Transparent">
+                <AppBarButton x:Name="ExportCsvBtn" Icon="Download" Label="Export PRA CSV" Click="OnExportCsvClick" />
                 <AppBarButton Icon="Refresh" Label="Refresh" Click="OnReloadClick" />
             </CommandBar>
         </Grid>
 
-        <AutoSuggestBox
-            x:Name="SearchBox"
-            Grid.Row="1"
-            MaxWidth="460"
-            HorizontalAlignment="Left"
-            PlaceholderText="Search by invoice #, PRA #, or customer..."
-            QueryIcon="Find"
-            QuerySubmitted="OnSearchSubmitted" />
+        <InfoBar x:Name="SalesInfoBar" Grid.Row="1" IsOpen="False" IsClosable="True" />
+
+        <!-- Filter & Search Bar (matches albarka-pos v0.9.1 sales register) -->
+        <Grid Grid.Row="2" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <AutoSuggestBox
+                x:Name="SearchBox"
+                Grid.Column="0"
+                Width="340"
+                HorizontalAlignment="Left"
+                PlaceholderText="Search by invoice #, PRA #, or customer..."
+                QueryIcon="Find"
+                QuerySubmitted="OnSearchSubmitted" />
+
+            <ComboBox
+                x:Name="DateRangeBox"
+                Grid.Column="1"
+                Width="148"
+                SelectedIndex="0"
+                SelectionChanged="OnDateRangeChanged">
+                <ComboBoxItem Content="All time" Tag="ALL" />
+                <ComboBoxItem Content="Today" Tag="TODAY" />
+                <ComboBoxItem Content="Last 7 days" Tag="7D" />
+                <ComboBoxItem Content="Last 30 days" Tag="30D" />
+            </ComboBox>
+
+            <SelectorBar x:Name="StatusSelector" Grid.Column="2" SelectionChanged="OnStatusFilterChanged">
+                <SelectorBarItem Text="All" Tag="ALL" IsSelected="True" />
+                <SelectorBarItem Text="Confirmed" Tag="CONFIRMED" />
+                <SelectorBarItem Text="Voided" Tag="VOIDED" />
+                <SelectorBarItem Text="PRA Pending" Tag="PRA_PENDING" />
+            </SelectorBar>
+        </Grid>
 
         <!-- Native Windows 11 Tabular List Card -->
-        <Border Grid.Row="2" Style="{StaticResource FluentCardStyle}" Padding="0">
+        <Border Grid.Row="3" Style="{StaticResource FluentCardStyle}" Padding="0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -46,13 +82,13 @@
                             <ColumnDefinition Width="180" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="120" />
-                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="150" />
                             <ColumnDefinition Width="120" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="Invoice" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock Grid.Column="1" Text="Customer / Cashier" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock Grid.Column="2" Text="Payment" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Grid.Column="3" Text="PRA Status" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="3" Text="Status / Fiscal" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock Grid.Column="4" Text="Total" HorizontalAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </Grid>
                 </Border>
@@ -79,7 +115,7 @@
                                     <ColumnDefinition Width="180" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="120" />
-                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="150" />
                                     <ColumnDefinition Width="120" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
@@ -91,7 +127,7 @@
                                     <TextBlock Text="{Binding CashierName}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding PaymentMethod}" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Grid.Column="3" Text="{Binding PraSyncStatus}" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Grid.Column="3" Text="{Binding DisplayStatus}" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Column="4" Text="{Binding GrandTotalLabel}" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                             </Grid>
                         </DataTemplate>
@@ -100,7 +136,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="3">
+        <Grid Grid.Row="4">
             <TextBlock x:Name="CountText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
             <Button x:Name="LoadMoreBtn" Content="Load more" Click="OnLoadMoreClick" HorizontalAlignment="Right" Visibility="Collapsed" />
         </Grid>

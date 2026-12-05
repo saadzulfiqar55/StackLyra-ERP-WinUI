@@ -12,17 +12,22 @@
         </Grid.RowDefinitions>
 
         <!-- Native Windows 11 Header + CommandBar -->
-        <Grid Grid.Row="0">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
+        <Grid Grid.Row="0" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="POS Terminal" Style="{StaticResource TitleTextBlockStyle}" />
                 <TextBlock
                     x:Name="ShiftDetailText"
                     Text="No open cashier shift"
                     Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextTrimming="CharacterEllipsis" />
             </StackPanel>
 
-            <CommandBar HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" Background="Transparent">
+            <CommandBar Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" OverflowButtonVisibility="Collapsed" Background="Transparent">
                 <AppBarButton x:Name="OpenShiftBtn" Icon="Play" Label="Open shift" Click="OnOpenShiftClick" />
                 <AppBarButton x:Name="ReconcileShiftBtn" Icon="Accept" Label="Reconcile / Z-Report" Click="OnReconcileShiftClick" Visibility="Collapsed" />
                 <AppBarSeparator />
@@ -58,94 +63,100 @@
                     <SelectorBar x:Name="CategorySelector" SelectionChanged="OnCategorySelectionChanged" />
                 </ScrollViewer>
 
-                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                    <GridView
-                        x:Name="ProductsGrid"
-                        SelectionMode="None"
-                        IsItemClickEnabled="True"
-                        ItemClick="OnProductClick">
-                        <GridView.ItemContainerStyle>
-                            <Style TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
-                                <Setter Property="Margin" Value="0,0,10,10" />
-                                <Setter Property="Padding" Value="0" />
-                                <Setter Property="CornerRadius" Value="8" />
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                <Setter Property="VerticalContentAlignment" Value="Stretch" />
-                            </Style>
-                        </GridView.ItemContainerStyle>
-                        <GridView.ItemTemplate>
-                            <DataTemplate>
-                                <Border
-                                    Width="192"
-                                    Height="114"
-                                    Margin="0"
-                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="8"
-                                    Padding="12,10"
-                                    PointerEntered="OnProductCardPointerEntered"
-                                    PointerExited="OnProductCardPointerExited">
-                                    <Grid RowSpacing="4">
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="*" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
+                <GridView
+                    x:Name="ProductsGrid"
+                    Grid.Row="2"
+                    SelectionMode="None"
+                    IsItemClickEnabled="True"
+                    ItemClick="OnProductClick"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto"
+                    ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                    <GridView.ItemContainerStyle>
+                        <Style TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
+                            <Setter Property="Margin" Value="0,0,10,10" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="CornerRadius" Value="8" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </GridView.ItemContainerStyle>
+                    <GridView.ItemTemplate>
+                        <DataTemplate>
+                            <Border
+                                Width="192"
+                                Height="114"
+                                Margin="0"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10"
+                                PointerEntered="OnProductCardPointerEntered"
+                                PointerExited="OnProductCardPointerExited">
+                                <Grid RowSpacing="4">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                                        <Grid Grid.Row="0">
-                                            <TextBlock
-                                                Text="{Binding Code}"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                VerticalAlignment="Center" />
-                                            <Border
-                                                HorizontalAlignment="Right"
-                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                                CornerRadius="4"
-                                                Padding="6,1">
-                                                <TextBlock
-                                                    Text="{Binding StockLabel}"
-                                                    FontSize="10"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                            </Border>
-                                        </Grid>
-
+                                    <Grid Grid.Row="0">
                                         <TextBlock
-                                            Grid.Row="1"
-                                            Text="{Binding Name}"
-                                            Style="{StaticResource BodyStrongTextBlockStyle}"
-                                            TextWrapping="Wrap"
-                                            MaxLines="2"
-                                            TextTrimming="CharacterEllipsis"
+                                            Text="{Binding Code}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                             VerticalAlignment="Center" />
-
-                                        <Grid Grid.Row="2">
+                                        <Border
+                                            HorizontalAlignment="Right"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            CornerRadius="4"
+                                            Padding="6,1">
                                             <TextBlock
-                                                Text="{Binding PriceLabel}"
-                                                FontWeight="SemiBold"
-                                                FontSize="14"
-                                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                                VerticalAlignment="Center" />
-                                            <Border
-                                                Width="24"
-                                                Height="24"
-                                                HorizontalAlignment="Right"
-                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                                CornerRadius="4">
-                                                <FontIcon
-                                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                                    Glyph="&#xE710;"
-                                                    FontSize="11"
-                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                                            </Border>
-                                        </Grid>
+                                                Text="{Binding StockLabel}"
+                                                FontSize="10"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Border>
                                     </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </GridView.ItemTemplate>
-                    </GridView>
-                </ScrollViewer>
+
+                                    <TextBlock
+                                        Grid.Row="1"
+                                        Text="{Binding Name}"
+                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                        TextWrapping="Wrap"
+                                        MaxLines="2"
+                                        TextTrimming="CharacterEllipsis"
+                                        VerticalAlignment="Center" />
+
+                                    <Grid Grid.Row="2">
+                                        <TextBlock
+                                            Text="{Binding PriceLabel}"
+                                            FontWeight="SemiBold"
+                                            FontSize="14"
+                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                            VerticalAlignment="Center" />
+                                        <Border
+                                            Width="24"
+                                            Height="24"
+                                            HorizontalAlignment="Right"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                            CornerRadius="4">
+                                            <FontIcon
+                                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                Glyph="&#xE710;"
+                                                FontSize="11"
+                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                        </Border>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
             </Grid>
 
             <!-- RIGHT: Native Fluent Active Ticket Panel -->
@@ -246,6 +257,10 @@
                             <Grid>
                                 <TextBlock x:Name="TaxLabelText" Text="Estimated PRA tax" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 <TextBlock x:Name="TaxAmountText" Text="PKR 0" HorizontalAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" />
+                            </Grid>
+                            <Grid x:Name="PosFeeRow" Visibility="Collapsed">
+                                <TextBlock Text="POS service fee" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="PosFeeText" Text="PKR 0" HorizontalAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" />
                             </Grid>
                             <Grid Margin="0,2,0,0">
                                 <TextBlock Text="Grand total" Style="{StaticResource SubtitleTextBlockStyle}" FontSize="17" />

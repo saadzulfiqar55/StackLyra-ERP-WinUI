@@ -12,12 +12,16 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
+        <Grid Grid.Row="0" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="Accounting &amp; Khata" Style="{StaticResource TitleTextBlockStyle}" />
-                <TextBlock Text="Party Khata accounts, immutable double-entry ledger, and fiscal period locks" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="Party Khata accounts, immutable double-entry ledger, and fiscal period locks" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
-            <CommandBar HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" Background="Transparent">
+            <CommandBar Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" OverflowButtonVisibility="Collapsed" Background="Transparent">
                 <AppBarButton Icon="Refresh" Label="Reload" Click="OnReloadClick" />
             </CommandBar>
         </Grid>

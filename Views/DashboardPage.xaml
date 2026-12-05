@@ -5,135 +5,161 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="Transparent">
 
-    <ScrollViewer Padding="28,20,28,28" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="16" MaxWidth="1440">
-            <!-- Native Windows 11 Page Header + CommandBar -->
-            <Grid>
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="Dashboard" Style="{StaticResource TitleTextBlockStyle}" />
-                    <TextBlock
-                        x:Name="SubtitleText"
-                        Text="Workspace overview"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-                <CommandBar HorizontalAlignment="Right" VerticalAlignment="Center" DefaultLabelPosition="Right" Background="Transparent">
-                    <AppBarButton Icon="Refresh" Label="Refresh" Click="OnRefreshClick" />
-                </CommandBar>
-            </Grid>
+        <!-- Pinned Windows 11 Page Header + CommandBar -->
+        <Grid Grid.Row="0" Padding="28,20,28,12" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-            <!-- 4 Native Fluent KPI Cards -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Dashboard" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    x:Name="SubtitleText"
+                    Text="Workspace overview"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextTrimming="CharacterEllipsis" />
+            </StackPanel>
 
-                <Border Grid.Column="0" Style="{StaticResource FluentCardStyle}">
-                    <StackPanel Spacing="6">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE8C7;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            <TextBlock Text="Today's revenue" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <CommandBar
+                Grid.Column="1"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                DefaultLabelPosition="Right"
+                OverflowButtonVisibility="Collapsed"
+                Background="Transparent">
+                <AppBarButton Icon="Refresh" Label="Refresh" Click="OnRefreshClick" />
+            </CommandBar>
+        </Grid>
+
+        <!-- Full-Width Scrollable Dashboard Body (scales cleanly from 1280px to 4K full screen) -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Padding="28,4,28,28" Spacing="16" HorizontalAlignment="Stretch">
+
+                <!-- 4 Equal-Height Native Fluent KPI Cards -->
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Style="{StaticResource FluentCardStyle}" VerticalAlignment="Stretch">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE8C7;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <TextBlock Text="Today's revenue" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="TodayRevText" Text="PKR 0" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="TodayOrdersText" Text="0 orders today" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
-                        <TextBlock x:Name="TodayRevText" Text="PKR 0" FontSize="24" FontWeight="SemiBold" />
-                        <TextBlock x:Name="TodayOrdersText" Text="0 orders today" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                </Border>
+                    </Border>
 
-                <Border Grid.Column="1" Style="{StaticResource FluentCardStyle}">
-                    <StackPanel Spacing="6">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE787;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            <TextBlock Text="This month" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Border Grid.Column="1" Style="{StaticResource FluentCardStyle}" VerticalAlignment="Stretch">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE787;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <TextBlock Text="This month" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="MonthRevText" Text="PKR 0" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="MonthOrdersText" Text="0 orders this month" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
-                        <TextBlock x:Name="MonthRevText" Text="PKR 0" FontSize="24" FontWeight="SemiBold" />
-                        <TextBlock x:Name="MonthOrdersText" Text="0 orders this month" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                </Border>
+                    </Border>
 
-                <Border Grid.Column="2" Style="{StaticResource FluentCardStyle}">
-                    <StackPanel Spacing="6">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE9D2;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            <TextBlock Text="All-time revenue" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Border Grid.Column="2" Style="{StaticResource FluentCardStyle}" VerticalAlignment="Stretch">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE9D2;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <TextBlock Text="All-time revenue" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="AllTimeRevText" Text="PKR 0" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="TotalTaxText" Text="PRA tax: PKR 0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <TextBlock x:Name="AllTimeRevText" Text="PKR 0" FontSize="24" FontWeight="SemiBold" />
-                        <TextBlock x:Name="TotalTaxText" Text="PRA tax: PKR 0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                </Border>
+                    </Border>
 
-                <Border Grid.Column="3" Style="{StaticResource FluentCardStyle}">
-                    <StackPanel Spacing="6">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE719;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            <TextBlock Text="Register shift" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Border Grid.Column="3" Style="{StaticResource FluentCardStyle}" VerticalAlignment="Stretch">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE719;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <TextBlock Text="Register shift" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="ShiftStatusText" Text="No open shift" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="CatalogCountText" Text="0 active items" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <TextBlock x:Name="ShiftStatusText" Text="No open shift" FontSize="20" FontWeight="SemiBold" />
-                        <TextBlock x:Name="CatalogCountText" Text="0 active items" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Border>
-            </Grid>
+                    </Border>
+                </Grid>
 
-            <!-- Monthly Revenue Chart Card -->
-            <Border Style="{StaticResource FluentCardStyle}">
-                <StackPanel Spacing="12">
-                    <Grid>
-                        <TextBlock x:Name="ChartTitleText" Text="Monthly order revenue" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" />
-                        <TextBlock x:Name="ChartMetaText" HorizontalAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </Grid>
-                    <Grid x:Name="MonthlyChartGrid" Height="156" ColumnSpacing="8" />
-                </StackPanel>
-            </Border>
-
-            <!-- 2-Column Operational Details -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.25*" />
-                    <ColumnDefinition Width="1*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Recent Orders Table Card -->
-                <Border Grid.Column="0" Style="{StaticResource FluentCardStyle}" Padding="0">
-                    <StackPanel>
-                        <Grid Padding="16,14,16,10">
-                            <TextBlock Text="Recent POS orders" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" />
+                <!-- Monthly Revenue Chart Card -->
+                <Border Style="{StaticResource FluentCardStyle}">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" x:Name="ChartTitleText" Text="Monthly order revenue" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" />
+                            <TextBlock Grid.Column="1" x:Name="ChartMetaText" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </Grid>
-                        <Border Style="{StaticResource FluentTableHeaderStyle}">
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="100" />
-                                    <ColumnDefinition Width="110" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="Invoice / Customer" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Grid.Column="1" Text="Payment" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <TextBlock Grid.Column="2" Text="Total" HorizontalAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </Grid>
-                        </Border>
-                        <StackPanel x:Name="RecentOrdersPanel" Padding="8" Spacing="2" />
+                        <Grid x:Name="MonthlyChartGrid" Height="176" ColumnSpacing="8" />
                     </StackPanel>
                 </Border>
 
-                <!-- Right Column: Material Stock & Approvals -->
-                <StackPanel Grid.Column="1" Spacing="12">
-                    <Border Style="{StaticResource FluentCardStyle}">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="Material stock levels" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" />
-                            <StackPanel x:Name="StockAlertsPanel" Spacing="10" />
+                <!-- 2-Column Operational Details (aligned top so uneven heights never stretch dead space) -->
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.35*" />
+                        <ColumnDefinition Width="1*" MinWidth="320" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Recent Orders Table Card -->
+                    <Border Grid.Column="0" Style="{StaticResource FluentCardStyle}" Padding="0" VerticalAlignment="Top">
+                        <StackPanel>
+                            <Grid Padding="16,14,16,10">
+                                <TextBlock Text="Recent POS orders" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" />
+                            </Grid>
+                            <Border Style="{StaticResource FluentTableHeaderStyle}">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="110" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Invoice / Customer" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="Payment" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Grid.Column="2" Text="Total" HorizontalAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                            </Border>
+                            <StackPanel x:Name="RecentOrdersPanel" Padding="8,6" Spacing="2" />
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource FluentCardStyle}">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="Waiting approvals" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" />
-                            <StackPanel x:Name="TasksPanel" Spacing="8" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Grid>
-        </StackPanel>
-    </ScrollViewer>
+                    <!-- Right Column: Material Stock & Approvals -->
+                    <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Top">
+                        <Border Style="{StaticResource FluentCardStyle}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Material stock levels" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" />
+                                <StackPanel x:Name="StockAlertsPanel" Spacing="10" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource FluentCardStyle}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="Waiting approvals" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="15" />
+                                <StackPanel x:Name="TasksPanel" Spacing="8" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </Page>
